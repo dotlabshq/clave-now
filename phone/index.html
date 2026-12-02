@@ -412,10 +412,12 @@ connect()
 setInterval(() => document.body.classList.toggle('offline', Date.now() - lastSeen > 40000), 5000)
 
 // ---- Switch by itself: the board while Claude works or waits, the clock when all is quiet. ----
-// A question brings up "you" at once. With nothing working or waiting for two minutes, back to StandBy; work brings the board
-// back. A swipe of yours is left alone for three minutes (a new question still wins).
-const QUIET_MS = 2 * 60000, HANDS_OFF_MS = 3 * 60000
-let auto = false, handsOffUntil = 0, lastBusy = 0, wasWaiting = false, wasClave = false
+// The board's home is "agent": the session in focus and the map. A question brings up "you" at once, and a new clave request
+// its page; ten seconds after that reason is gone (answered, or the clave alert is over) it goes back to "agent", so "answers
+// ready" never holds the screen. With nothing working or waiting for two minutes, back to StandBy; work brings the board back.
+// A swipe of yours is left alone for three minutes (a new question still wins).
+const QUIET_MS = 2 * 60000, HANDS_OFF_MS = 3 * 60000, BACK_MS = 10000
+let auto = false, handsOffUntil = 0, lastBusy = 0, wasWaiting = false, wasClave = false, reasonGoneAt = 0
 pages.addEventListener('touchstart', () => { auto = false }, { passive: true })
 pages.addEventListener('scroll', () => { if (!auto) handsOffUntil = Date.now() + HANDS_OFF_MS }, { passive: true })
 setInterval(() => {
@@ -430,6 +432,14 @@ setInterval(() => {
   else if (now < handsOffUntil) { /* yours for now */ }
   else if (busy && !onClaude) goTo(act.waiting ? 'you' : act.claveAlert ? 'clave-turn' : 'agent')
   else if (!busy && onClaude && now - lastBusy > QUIET_MS) goTo('standby')
+  else if (busy && onClaude) {
+    // On "you" with no question waiting, or on a clave page after its alert: back to "agent" after BACK_MS.
+    const name = current()?.dataset.name
+    const stale = (name === 'you' && !act.waiting) || (!!name?.startsWith('clave-') && !act.claveAlert && !act.waiting)
+    if (!stale) reasonGoneAt = 0
+    else if (!reasonGoneAt) reasonGoneAt = now
+    else if (now - reasonGoneAt >= BACK_MS) { reasonGoneAt = 0; goTo('agent') }
+  }
   wasWaiting = act.waiting
   wasClave = !!act.claveAlert
 }, 2000)
