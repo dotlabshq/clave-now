@@ -1,4 +1,4 @@
-// Draws the Tabby Pro app icon (the menu bar's screen-cat on a dark rounded square with a cyan glow) and writes menubar/TabbyPro.icns.
+// Draws the clave now app icon (the menu bar's screen-cat on a dark rounded square with a cyan glow) and writes menubar/ClaveNow.icns.
 // Run: node menubar/make-icon.cjs   (needs the playwright package of this repo and macOS sips + iconutil)
 const { chromium } = require('playwright');
 const { execFileSync } = require('node:child_process');
@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const here = __dirname;
-// The same drawing as TabbyPro.icon in TabbyPro.swift (a 26 x 18 canvas), with y turned over because SVG counts down from the top.
+// The same drawing as ClaveNow.icon in ClaveNow.swift (a 26 x 18 canvas), with y turned over because SVG counts down from the top.
 const cat = `<svg viewBox="0 0 26 18" width="620" height="429" style="overflow:visible">
   <rect x="1.5" y="5.5" width="23" height="11" rx="3.2" fill="none" stroke="#4de3ff" stroke-width="1.7"/>
   <polygon points="3.4,6.4 3.4,1.2 8.6,6.4" fill="#4de3ff"/>
@@ -23,7 +23,7 @@ const html = `<!doctype html><html><body style="margin:0;background:transparent"
 </div></body></html>`;
 
 (async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tabby-icon-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clave-now-icon-'));
   const page = path.join(dir, 'icon.html');
   fs.writeFileSync(page, html);
   const browser = await chromium.launch();
@@ -34,13 +34,13 @@ const html = `<!doctype html><html><body style="margin:0;background:transparent"
   await tab.screenshot({ path: big, omitBackground: true });
   await browser.close();
 
-  const set = path.join(dir, 'TabbyPro.iconset');
+  const set = path.join(dir, 'ClaveNow.iconset');
   fs.mkdirSync(set);
   for (const size of [16, 32, 128, 256, 512]) {
     execFileSync('sips', ['-z', size, size, big, '--out', path.join(set, `icon_${size}x${size}.png`)], { stdio: 'ignore' });
     execFileSync('sips', ['-z', size * 2, size * 2, big, '--out', path.join(set, `icon_${size}x${size}@2x.png`)], { stdio: 'ignore' });
   }
-  execFileSync('iconutil', ['-c', 'icns', set, '-o', path.join(here, 'TabbyPro.icns')]);
-  fs.copyFileSync(big, path.join(dir, '..', 'tabby-pro-icon-preview.png'));
-  console.log('wrote', path.join(here, 'TabbyPro.icns'));
+  execFileSync('iconutil', ['-c', 'icns', set, '-o', path.join(here, 'ClaveNow.icns')]);
+  fs.copyFileSync(big, path.join(dir, '..', 'clave-now-icon-preview.png'));
+  console.log('wrote', path.join(here, 'ClaveNow.icns'));
 })();

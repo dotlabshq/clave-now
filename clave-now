@@ -1,0 +1,30 @@
+#!/bin/bash
+# clave now command line.
+#   clave-now refresh   pull GitHub, Notion (or sprint.json), calendar and weather now
+#   clave-now status    say whether the feed is running
+# Put this file on your PATH (for example: ln -s "$PWD/clave-now" /usr/local/bin/clave-now) to run it from anywhere.
+
+port="${DISPLAY_STATUS_PORT:-47333}"
+
+case "${1:-}" in
+  refresh)
+    if curl -s -m 60 -X POST -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/refresh" | grep -q 204; then
+      echo "Refreshed."
+    else
+      echo "The clave now feed is not answering. Start it from the menu bar app, or run: node lcd.cjs" >&2
+      exit 1
+    fi
+    ;;
+  status)
+    if curl -s -m 2 -o /dev/null -X POST "http://127.0.0.1:$port/nothing"; then
+      echo "clave now feed is running."
+    else
+      echo "clave now feed is not running."
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Usage: clave-now refresh | status" >&2
+    exit 2
+    ;;
+esac

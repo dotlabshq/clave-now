@@ -1,4 +1,4 @@
-// A menu bar app that runs the Tabby Pro feed and can open at login. With the bar screen plugged in it runs `node lcd.cjs`, which
+// A menu bar app that runs the clave now feed and can open at login. With the bar screen plugged in it runs `node lcd.cjs`, which
 // feeds the screen and the phone page; with no screen it runs `node lcd.cjs --no-screen`, the phone page alone.
 // Build it with ./build.sh. It has no window and no Dock icon, only the menu bar item.
 import Cocoa
@@ -23,7 +23,7 @@ func screenPlugged() -> Bool {
   return true
 }
 
-enum TabbyPro {
+enum ClaveNow {
   /// The menu bar icon: a wide bar screen with two cat ears and two eyes, the cat that watches your sessions. Drawn in code, so it is
   /// sharp at any scale, and a template image, so the menu bar tints it for light and dark.
   static let icon: NSImage = {
@@ -99,8 +99,8 @@ enum Stats {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-  let dir = Bundle.main.object(forInfoDictionaryKey: "TabbyProDir") as? String ?? ""
-  let log = NSString(string: "~/Library/Logs/tabby-pro.log").expandingTildeInPath
+  let dir = Bundle.main.object(forInfoDictionaryKey: "ClaveNowDir") as? String ?? ""
+  let log = NSString(string: "~/Library/Logs/clave-now.log").expandingTildeInPath
   let defaults = UserDefaults.standard
 
   let stateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -114,8 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let cpuItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
   let memItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
   let netItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-  let quitStopItem = NSMenuItem(title: "Quit and stop Tabby Pro", action: #selector(quitAndStop), keyEquivalent: "q")
-  let quitKeepItem = NSMenuItem(title: "Quit, keep Tabby Pro running", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+  let quitStopItem = NSMenuItem(title: "Quit and stop clave now", action: #selector(quitAndStop), keyEquivalent: "q")
+  let quitKeepItem = NSMenuItem(title: "Quit, keep clave now running", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
   var missingChecks = 0 // refreshes in a row with no screen plugged in
   var wanted = false // the feed should run (false after Stop in the menu); the mode follows the screen
   var phones = 0 // phones with the phone page open, from the feed's GET /phones
@@ -128,8 +128,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     NSApp.setActivationPolicy(.accessory)
     if let button = item.button {
-      button.image = TabbyPro.icon
-      button.toolTip = "Tabby Pro"
+      button.image = ClaveNow.icon
+      button.toolTip = "clave now"
     }
     let menu = NSMenu()
     menu.delegate = self
@@ -235,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: what the screen shows
 
-  let showFile = NSString(string: "~/.config/tabby-pro/show.json").expandingTildeInPath
+  let showFile = NSString(string: "~/.config/clave-now/show.json").expandingTildeInPath
   /// (group, key, title). The group is "views", "tiles" or "top"; the page reads the same names.
   let showEntries: [(String, String, String)] = [
     ("heading", "", "Show on the screen"),
@@ -366,7 +366,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     stateItem.title = !plugged ? "No screen plugged in" : mode == .screen ? "Screen is running" : "Screen is stopped"
     phoneStateItem.title = !phoneOn ? "Phone page is off" : mode == nil ? "Phone page is stopped"
       : phones == 0 ? "Phone page is on · no phone open" : "Phone page is on · \(phones) phone\(phones == 1 ? "" : "s") open"
-    toggleItem.title = mode != nil ? "Stop Tabby Pro" : "Start Tabby Pro"
+    toggleItem.title = mode != nil ? "Stop clave now" : "Start clave now"
     toggleItem.isEnabled = mode != nil || plugged || phoneOn
     restartItem.isEnabled = mode != nil
     pairItem.isEnabled = phoneOn
@@ -379,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Ask the feed how many phones have the page open, off the main thread; shown on the next refresh.
   func countPhones() {
-    guard let url = URL(string: "http://127.0.0.1:47323/phones") else { return }
+    guard let url = URL(string: "http://127.0.0.1:47333/phones") else { return }
     URLSession.shared.dataTask(with: URLRequest(url: url, timeoutInterval: 1)) { [weak self] data, _, _ in
       let n = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })?["phones"] as? Int ?? 0
       DispatchQueue.main.async { self?.phones = n }
@@ -401,7 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/bin/zsh")
     // The node found when the app was built: a menu bar app does not get the PATH a terminal has.
-    let node = Bundle.main.object(forInfoDictionaryKey: "TabbyProNode") as? String ?? "node"
+    let node = Bundle.main.object(forInfoDictionaryKey: "ClaveNowNode") as? String ?? "node"
     let phone = defaults.bool(forKey: "phone") ? "" : "PHONE=0 "
     let args = mode == .phone ? "lcd.cjs --no-screen" : "lcd.cjs"
     p.arguments = ["-c", "cd '\(dir)' && \(phone)exec '\(node)' \(args) >> '\(log)' 2>&1"]
@@ -423,16 +423,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     refresh()
   }
 
-  /// Stop the feed and the driver, then quit: nothing of Tabby Pro is left running.
+  /// Stop the feed and the driver, then quit: nothing of clave now is left running.
   @objc func quitAndStop() {
     wanted = false
     stop()
     NSApp.terminate(nil)
   }
 
-  /// Ask the feed to pull GitHub, Notion, the calendar and the weather right now (the same as `tabby-pro refresh`).
+  /// Ask the feed to pull GitHub, Notion, the calendar and the weather right now (the same as `clave-now refresh`).
   @objc func refreshData() {
-    guard let url = URL(string: "http://127.0.0.1:47323/refresh") else { return }
+    guard let url = URL(string: "http://127.0.0.1:47333/refresh") else { return }
     var request = URLRequest(url: url, timeoutInterval: 60)
     request.httpMethod = "POST"
     URLSession.shared.dataTask(with: request).resume()
@@ -454,18 +454,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Show the phone page's address as a QR code, to open it on the phone's camera: then Share > Add to Home Screen.
   @objc func pairPhone() {
-    let keyFile = NSString(string: "~/.config/tabby-pro/phone-key").expandingTildeInPath
+    let keyFile = NSString(string: "~/.config/clave-now/phone-key").expandingTildeInPath
     let alert = NSAlert()
     guard let key = (try? String(contentsOfFile: keyFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
       alert.messageText = "No pairing key yet"
-      alert.informativeText = "Start Tabby Pro once with the phone page on: it makes the key."
+      alert.informativeText = "Start clave now once with the phone page on: it makes the key."
       alert.runModal()
       return
     }
     // The Mac's .local name: the phone finds it on the same network, and it stays the same when the address changes.
     var host = ProcessInfo.processInfo.hostName
     if !host.hasSuffix(".local") { host = (host.split(separator: ".").first.map(String.init) ?? host) + ".local" }
-    let address = "http://\(host):47324/?k=\(key)"
+    let address = "http://\(host):47334/?k=\(key)"
     alert.messageText = "Pair a phone"
     alert.informativeText = "On the phone, on the same network: point the camera at the code and open the page in Safari, then Share > Add to Home Screen. The address carries the pairing key, so show it only to your own phone."
     if let image = qrCode(address) {

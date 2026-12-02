@@ -1,4 +1,4 @@
-// Tabby Pro on an iPhone: serves phone/index.html to phones on the same network, with everything the board needs.
+// clave now on an iPhone: serves phone/index.html to phones on the same network, with everything the board needs.
 // Started by lcd.cjs (with or without the bar screen; `node lcd.cjs --no-screen` for the phone alone).
 //
 //   /                 the phone page (phone/index.html)
@@ -9,10 +9,10 @@
 //
 // The page is open to this network, so it needs a pairing key: the address printed at start carries it (?k=...). The first page
 // load with it sets a cookie, so the board's own requests pass too. The key is made on first run and kept in
-// ~/.config/tabby-pro/phone-key; delete that file to make a new one (every phone then needs the new address). Requests from this
+// ~/.config/clave-now/phone-key; delete that file to make a new one (every phone then needs the new address). Requests from this
 // Mac itself need no key, so it can be previewed in a browser here.
 //
-// Environment: PHONE_PORT (default 47324), PHONE_KEY_FILE.
+// Environment: PHONE_PORT (default 47334), PHONE_KEY_FILE.
 
 const http = require('node:http');
 const fs = require('node:fs');
@@ -20,8 +20,8 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const KEY_FILE = process.env.PHONE_KEY_FILE ?? path.join(os.homedir(), '.config', 'tabby-pro', 'phone-key');
-const COOKIE = 'tabby_k';
+const KEY_FILE = process.env.PHONE_KEY_FILE ?? path.join(os.homedir(), '.config', 'clave-now', 'phone-key');
+const COOKIE = 'clave_now_k';
 
 /** The pairing key: read it, or make one the first time. Only this user can read the file. */
 function pairingKey() {
@@ -73,7 +73,7 @@ function sendFile(res, file, type, extra = {}) {
  * Start the phone page's server. Returns the http server (close() it to stop).
  * feed: lcd.cjs's Feed (snapshot() and listeners). workMapUrl: the work map server. assetDir: the dial artwork. root: the repo.
  */
-function startPhoneServer({ feed, workMapUrl, assetDir, root, log = console.log, port = Number(process.env.PHONE_PORT ?? 47324) }) {
+function startPhoneServer({ feed, workMapUrl, assetDir, root, log = console.log, port = Number(process.env.PHONE_PORT ?? 47334) }) {
   const KEY = pairingKey();
   const here = path.join(root, 'phone');
   const workMap = new URL(workMapUrl);
@@ -121,7 +121,7 @@ function startPhoneServer({ feed, workMapUrl, assetDir, root, log = console.log,
     if (url.pathname === '/manifest.webmanifest') {
       res.writeHead(200, { 'content-type': 'application/manifest+json' });
       res.end(JSON.stringify({
-        name: 'Tabby Pro', short_name: 'Tabby Pro', display: 'standalone', orientation: 'landscape',
+        name: 'clave now', short_name: 'clave now', display: 'standalone', orientation: 'landscape',
         background_color: '#000000', theme_color: '#000000', icons: [{ src: '/icon.png', sizes: '180x180', type: 'image/png' }],
       }));
       return;
@@ -129,7 +129,7 @@ function startPhoneServer({ feed, workMapUrl, assetDir, root, log = console.log,
     const byQuery = same(url.searchParams.get('k'), KEY);
     if (!isLocal(req) && !byQuery && !same(cookieOf(req, COOKIE), KEY)) {
       res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('Open the address that Tabby Pro printed on the Mac (it carries the pairing key).\n');
+      res.end('Open the address that clave now printed on the Mac (it carries the pairing key).\n');
       return;
     }
     const cookie = byQuery ? { 'set-cookie': `${COOKIE}=${encodeURIComponent(KEY)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict` } : {};

@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Tabby Pro">
+<meta name="apple-mobile-web-app-title" content="clave now">
 <meta name="theme-color" content="#000000">
-<title>Tabby Pro</title>
+<title>clave now</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon.png">
 <!--
-  Tabby Pro on an iPhone, held sideways like StandBy. Served by phone/server.cjs, which streams the data (/stream).
+  clave now on an iPhone, held sideways like StandBy. Served by phone/server.cjs, which streams the data (/stream).
   Swipe left and right between the screens. The clock and the month need nothing from the Mac; the agenda reads the calendar.
 -->
 <style>
@@ -148,7 +148,7 @@ const current = () => shownPages()[Math.round(position())]
 function markDots() {
   const i = Math.round(position())
   ;[...$('dots').children].forEach((d, n) => d.classList.toggle('on', n === i))
-  try { localStorage.setItem('tabby.page', current()?.dataset.name ?? '') } catch {}
+  try { localStorage.setItem('clave-now.page', current()?.dataset.name ?? '') } catch {}
 }
 function goTo(name, smooth = true) {
   const i = shownPages().findIndex((x) => x.dataset.name === name)
@@ -160,7 +160,7 @@ pages.addEventListener('scroll', () => { markDots(); showDots(); placeHud() }, {
 document.addEventListener('click', showDots)
 function restorePage() {
   let name = params.get('page')
-  try { name = name || localStorage.getItem('tabby.page') } catch {}
+  try { name = name || localStorage.getItem('clave-now.page') } catch {}
   goTo(shownPages().some((x) => x.dataset.name === name) ? name : 'standby', false)
   markDots()
   placeHud()
@@ -346,19 +346,19 @@ function placeHud() {
   hud.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`
   if (cam.view !== hudView) {
     const w = board()
-    if (w?.tabbyView) { w.tabbyView(cam.view); hudView = cam.view }
+    if (w?.claveView) { w.claveView(cam.view); hudView = cam.view }
   }
 }
 
 // A Claude page whose view has nothing to show (no GitHub, no Notion) is left out.
 function hideEmpty() {
   const w = board()
-  if (!w?.tabbyReady) return
+  if (!w?.claveReady) return
   let changed = false
   for (const x of sections) {
     const view = x.dataset.view
     if (!view) continue
-    const hide = !w.tabbyReady(view)
+    const hide = !w.claveReady(view)
     if (hide !== x.classList.contains('hidden')) { x.classList.toggle('hidden', hide); changed = true }
   }
   if (changed) { drawDots(); goTo(lastName, false); markDots(); placeHud() }
@@ -379,7 +379,7 @@ hud.addEventListener('load', () => {
   }, 300)
 })
 let lastSeen = Date.now()
-// The Mac says which version of the pages it serves. When that changes (Tabby Pro was updated), load the new page: a Home Screen
+// The Mac says which version of the pages it serves. When that changes (clave now was updated), load the new page: a Home Screen
 // web app is never reloaded by iOS on its own.
 let version = null
 function checkVersion(e) {
@@ -417,7 +417,7 @@ let auto = false, handsOffUntil = 0, lastBusy = 0, wasWaiting = false
 pages.addEventListener('touchstart', () => { auto = false }, { passive: true })
 pages.addEventListener('scroll', () => { if (!auto) handsOffUntil = Date.now() + HANDS_OFF_MS }, { passive: true })
 setInterval(() => {
-  const act = board()?.tabbyActivity?.()
+  const act = board()?.claveActivity?.()
   if (!act) return
   const now = Date.now()
   const busy = act.working || act.waiting

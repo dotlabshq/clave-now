@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Tabby Pro: shows the live Claude Code work map on the Trofeo Vision bar screen (1920x462).
+ * clave now: shows the live Claude Code work map on the Trofeo Vision bar screen (1920x462).
  *
  * Loads lcd.html on the work map server's own address (so it can use the server's
  * stream and map.js), takes a picture about 12 times a second and sends it to the screen
@@ -18,7 +18,7 @@
  *   TRCC_DEVICE   USB id of the screen         (default 0416:5408)
  *   TRCC_BIN      path to the trcc command     (default ~/.local/bin/trcc)
  *   API_PORT      port of the trcc API         (default 8765)
- *   WORK_MAP_URL  the work map server          (default http://127.0.0.1:47321)
+ *   WORK_MAP_URL  the work map server          (default http://127.0.0.1:47331)
  *   FPS           pictures per second to send  (default 6)
  *   JPEG_QUALITY  picture quality, 1 to 100    (default 70)
  */
@@ -35,12 +35,12 @@ const DEVICE = process.env.TRCC_DEVICE || '0416:5408';
 const TRCC = process.env.TRCC_BIN || path.join(os.homedir(), '.local/bin/trcc');
 const API_PORT = Number(process.env.API_PORT || 8765);
 const BASE = `http://127.0.0.1:${API_PORT}/devices/${DEVICE}/display`;
-const WORK_MAP_URL = (process.env.WORK_MAP_URL || 'http://127.0.0.1:47321').replace(/\/$/, '');
+const WORK_MAP_URL = (process.env.WORK_MAP_URL || 'http://127.0.0.1:47331').replace(/\/$/, '');
 // The screen's firmware hung after 13 to 95 minutes at 12 pictures a second of quality 85 (about 1 MB/s), so the default is gentler.
 const FPS = Number(process.env.FPS || 6);
 const JPEG_QUALITY = Number(process.env.JPEG_QUALITY || 70);
 const PIN = process.env.PIN || ''; // show one session, by part of its name, instead of choosing
-const STATUS_PORT = Number(process.env.STATUS_PORT || 47323); // where statusline.sh posts
+const STATUS_PORT = Number(process.env.STATUS_PORT || 47333); // where statusline.sh posts
 const THEME = process.env.THEME || ''; // hud (default), terminal, blueprint, neon, paper, minimal
 const THEME_TOUR = Number(process.env.THEME_TOUR || 0); // seconds per theme: cycle through all of them, to compare
 // Whole different layouts (designs/*.html). "hud" is the main page, lcd.html.
@@ -86,7 +86,7 @@ class Feed {
 const feed = new Feed();
 // The CPU and memory dial (the "circular" HUD): the screen fades to it now and then. Its artwork is a third party's
 // theme, so it is not in this repo. Put dial.webm and dial-mask.png in ASSET_DIR (see the README); without them there is no dial.
-const ASSET_DIR = path.join(os.homedir(), '.cache', 'tabby-pro');
+const ASSET_DIR = path.join(os.homedir(), '.cache', 'clave-now');
 const run = promisify(execFile);
 // Started from the menu bar app, the feed gets the short PATH a Mac app has, without Homebrew, so `gh` was not found.
 for (const dir of ['/opt/homebrew/bin', '/usr/local/bin']) {
@@ -110,7 +110,7 @@ const SHOW = process.env.SHOW ?? (process.env.DIAL === 'show' ? 'dial' : ''); //
 // How often the outside numbers are fetched. A little out of date is fine, so the default is gentle.
 const PULLS_EVERY = Number(process.env.PULLS_EVERY ?? config.pullsEvery ?? 10) * 60000; // GitHub pull request counts, in minutes
 // The Notion sprint board. The token is a read-only Notion integration shared with the board. It is read from NOTION_TOKEN or from
-// ~/.config/tabby-pro/notion-token and is never put in this repo. The two ids are the data sources of the board's Sprints and Tasks databases.
+// ~/.config/clave-now/notion-token and is never put in this repo. The two ids are the data sources of the board's Sprints and Tasks databases.
 const NOTION = {
   base: process.env.NOTION_API_BASE ?? 'https://api.notion.com/v1',
   sprintsId: process.env.NOTION_SPRINTS_ID ?? config.notion?.sprintsId ?? '',
@@ -120,9 +120,9 @@ const NOTION = {
 };
 // Today's work calendar. Anything can write this file; the screen only reads it. See the README for its shape.
 // On a screen other people can see, set "calendar": { "showTitles": false } in config.local.json to show "Meeting" instead of the title.
-const CALENDAR_FILE = process.env.CALENDAR_FILE ?? path.join(os.homedir(), '.cache', 'tabby-pro', 'calendar.json');
+const CALENDAR_FILE = process.env.CALENDAR_FILE ?? path.join(os.homedir(), '.cache', 'clave-now', 'calendar.json');
 const CALENDAR_TITLES = config.calendar?.showTitles !== false;
-const OUT_DIR = path.join(os.tmpdir(), 'tabby-pro');
+const OUT_DIR = path.join(os.tmpdir(), 'clave-now');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
@@ -147,7 +147,7 @@ async function apiIsUp() {
 }
 
 /**
- * The page and its map script come from the work map server (port 47321, workmap/server.cjs, fed by the work-map.sh hook). If it
+ * The page and its map script come from the work map server (port 47331, workmap/server.cjs, fed by the work-map.sh hook). If it
  * is not running, start it here, so the screen never loads an empty page. It is left running on its own: the hooks post to it.
  * The script's place can be set with workMapServer in config.local.json or WORK_MAP_SERVER.
  */
@@ -162,7 +162,7 @@ async function ensureWorkMap() {
   if (await up()) return;
   const script = process.env.WORK_MAP_SERVER ?? config.workMapServer ?? path.join(__dirname, 'workmap', 'server.cjs');
   log(`starting the work map server: ${script}`);
-  const logFile = require('node:fs').openSync(path.join(os.homedir(), 'Library', 'Logs', 'tabby-pro-map.log'), 'a');
+  const logFile = require('node:fs').openSync(path.join(os.homedir(), 'Library', 'Logs', 'clave-now-map.log'), 'a');
   spawn(process.execPath, [script], { detached: true, stdio: ['ignore', logFile, logFile] }).unref();
   for (let i = 0; i < 20; i += 1) {
     if (await up()) return;
@@ -197,7 +197,7 @@ async function restartDriver() {
 
 /** A macOS notification, so a stuck screen is noticed even when nobody is looking at the log. */
 async function notify(message) {
-  await run('/usr/bin/osascript', ['-e', `display notification ${JSON.stringify(message)} with title "Tabby Pro"`]).catch(() => {});
+  await run('/usr/bin/osascript', ['-e', `display notification ${JSON.stringify(message)} with title "clave now"`]).catch(() => {});
 }
 
 /** Plain pictures only: no video, no theme artwork, no number overlay on top. */
@@ -352,7 +352,7 @@ function startPulls(feed) {
 function notionToken() {
   if (process.env.NOTION_TOKEN) return process.env.NOTION_TOKEN.trim();
   try {
-    return require('node:fs').readFileSync(path.join(os.homedir(), '.config', 'tabby-pro', 'notion-token'), 'utf8').trim();
+    return require('node:fs').readFileSync(path.join(os.homedir(), '.config', 'clave-now', 'notion-token'), 'utf8').trim();
   } catch {
     return '';
   }
@@ -438,7 +438,7 @@ async function readSprint(token) {
 }
 
 /**
- * Keep a line of history each time your closed count, total or sprint changes (~/.cache/tabby-pro/sprint-history.jsonl).
+ * Keep a line of history each time your closed count, total or sprint changes (~/.cache/clave-now/sprint-history.jsonl).
  * Notion keeps no status history, so this is where "closed per day" comes from: a graph can be drawn from it later.
  */
 async function recordSprint(data) {
@@ -464,9 +464,9 @@ async function recordSprint(data) {
 function startSprint(feed) {
   const token = notionToken();
   if (!token || !NOTION.sprintsId || !NOTION.tasksId) {
-    // No Notion token: show whatever is in SPRINT_FILE (~/.cache/tabby-pro/sprint.json), if anything is. Anything can write that
+    // No Notion token: show whatever is in SPRINT_FILE (~/.cache/clave-now/sprint.json), if anything is. Anything can write that
     // file, in the shape readSprint returns. It is shown as it is and not refreshed, so it goes stale; the page says how old it is.
-    const file = process.env.SPRINT_FILE ?? path.join(os.homedir(), '.cache', 'tabby-pro', 'sprint.json');
+    const file = process.env.SPRINT_FILE ?? path.join(os.homedir(), '.cache', 'clave-now', 'sprint.json');
     const pushFile = async () => {
       try {
         const data = JSON.parse(await fs.readFile(file, 'utf8'));
@@ -552,7 +552,7 @@ function startCalendar(feed) {
   // every 5 minutes into CALENDAR_FILE. It is local, so it costs nothing and has no rate limit.
   // A CALENDAR_FILE set by hand (to try the view with made-up days) is never overwritten.
   const apple = process.env.CALENDAR_FILE ? null : config.calendar?.apple;
-  const binary = path.join(os.homedir(), '.cache', 'tabby-pro', 'calendar-bin');
+  const binary = path.join(os.homedir(), '.cache', 'clave-now', 'calendar-bin');
   let ready = false;
   const refresh = async () => {
     if (!Array.isArray(apple) || apple.length === 0) return;
@@ -593,7 +593,7 @@ function startCalendar(feed) {
 
 /** Tell the page every two seconds whether the Mac's screen is locked, so it can show the flip clock. Mac only. */
 function startLockWatch(feed) {
-  const binary = path.join(os.homedir(), '.cache', 'tabby-pro', 'locked-bin');
+  const binary = path.join(os.homedir(), '.cache', 'clave-now', 'locked-bin');
   let ready = false;
   let last = null;
   const check = async () => {
@@ -617,11 +617,11 @@ function startLockWatch(feed) {
 }
 
 /**
- * What to show on the screen, chosen in the Tabby Pro menu and kept in ~/.config/tabby-pro/show.json. Read every 3 seconds and
+ * What to show on the screen, chosen in the clave now menu and kept in ~/.config/clave-now/show.json. Read every 3 seconds and
  * handed to the page when it changes. No file means everything is shown.
  */
 function startShow(feed) {
-  const file = process.env.SHOW_FILE ?? path.join(os.homedir(), '.config', 'tabby-pro', 'show.json');
+  const file = process.env.SHOW_FILE ?? path.join(os.homedir(), '.config', 'clave-now', 'show.json');
   let last = null;
   const push = async () => {
     let text = '';
@@ -724,7 +724,7 @@ function startStatusReceiver(feed) {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(rows));
       return;
     }
-    // POST /refresh: pull GitHub, Notion, calendar and weather now ("Refresh now" in the menu, `tabby-pro refresh`).
+    // POST /refresh: pull GitHub, Notion, calendar and weather now ("Refresh now" in the menu, `clave-now refresh`).
     if (req.method === 'POST' && req.url === '/refresh') {
       refreshAll().then(() => res.writeHead(204).end(), () => res.writeHead(500).end());
       return;

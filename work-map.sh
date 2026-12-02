@@ -1,5 +1,5 @@
 #!/bin/bash
-# Claude Code hook: tells Tabby Pro's work map server (workmap/server.cjs, port 47321) what the session is doing, so the
+# Claude Code hook: tells clave now's work map server (workmap/server.cjs, port 47331) what the session is doing, so the
 # board can draw it. Set in ~/.claude/settings.json for the events listed in the README (PreToolUse, PostToolUse, ...).
 #
 # Fire and forget, on this Mac only: the hook's JSON is posted in the background and the hook ends at once, so Claude never
@@ -11,5 +11,5 @@
 input=$(cat)
 (printf '%s' "$input" | curl -s -m 2 -o /dev/null -X POST \
   -H 'content-type: application/json' --data-binary @- \
-  "http://127.0.0.1:${WORK_MAP_PORT:-47321}/event" >/dev/null 2>&1 &)
+  "http://127.0.0.1:${WORK_MAP_PORT:-47331}/event" >/dev/null 2>&1 &)
 exit 0

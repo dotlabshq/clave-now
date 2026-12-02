@@ -7,3 +7,6 @@ The work map draws with code from lot-map, https://github.com/alexeyw/lot-map, C
 Aleksei Volodin, under the MIT License. It is not kept in this repository: workmap/vendor.mjs builds it
 into workmap/vendor/ from the installed lot-map plugin, with the types stripped and otherwise unchanged,
 and copies lot-map's LICENSE beside it.
+
+clave now started as a fork of Tabby Pro, https://github.com/NaveenDA/tabby-pro, Copyright (c) 2026
+NaveenDA, under the MIT License (LICENSE).

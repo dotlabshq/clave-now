@@ -1,5 +1,5 @@
 #!/bin/bash
-# Claude Code hook (UserPromptSubmit): names a session so Tabby Pro can show "Fix the login bug" instead of "claude · 3c6c".
+# Claude Code hook (UserPromptSubmit): names a session so clave now can show "Fix the login bug" instead of "claude · 3c6c".
 #
 # 1. Straight away: if nobody has named the session, the first few words of your prompt become its title. A prompt that is too
 #    short ("yes", "ok go") or a slash command is skipped, and the next prompt gets its turn.
@@ -8,19 +8,19 @@
 #    replacing the first-words title, and it keeps the current title when that still fits. Four short calls per long session at
 #    most; they never delay you.
 # 3. A name you set yourself (/rename, --name) is never touched. The hook remembers the titles it set; any other title is yours.
-# 4. A title queued by hand (a file named after the session id in ~/.cache/tabby-pro/rename/) is applied once on the next prompt.
+# 4. A title queued by hand (a file named after the session id in ~/.cache/clave-now/rename/) is applied once on the next prompt.
 #    This is how Claude renames a chat when you ask.
 #
 # Set in ~/.claude/settings.json under hooks.UserPromptSubmit. To remove it, delete that entry.
 
 # The background title call is itself a Claude Code run: it must not trigger this hook again.
-[ -n "$TABBY_TITLE_RUN" ] && exit 0
+[ -n "$CLAVE_NOW_TITLE_RUN" ] && exit 0
 
 input=$(cat)
 sid=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)
 [ -z "$sid" ] && exit 0
 
-cache="$HOME/.cache/tabby-pro"
+cache="$HOME/.cache/clave-now"
 state="$cache/titles"
 mkdir -p "$state" "$cache/rename"
 
@@ -69,7 +69,7 @@ if [ -n "$retitle" ] && [ ! -f "$state/$sid.modelled.$count" ] && command -v cla
   prompts=$({ head -n 1 "$state/$sid.prompts"; tail -n 4 "$state/$sid.prompts"; } | awk '!seen[$0]++')
   (
     cd "$cache" || exit 0
-    TABBY_TITLE_RUN=1 nohup bash -c '
+    CLAVE_NOW_TITLE_RUN=1 nohup bash -c '
       out=$(claude -p --model sonnet --no-session-persistence --disable-slash-commands "Give a title for a chat, to be read at a glance on a small screen. At most 4 words, no quotes, no punctuation. Say what the work is about, like Remove backend log files or Notion sprint refresh. Do not copy the first words of a message. Messages from the chat, oldest first (the first message, then the latest):
 $1
 The chat is currently titled: $2

@@ -1,10 +1,12 @@
-# Tabby Pro
+# clave now
 
-Tabby Pro is a live attention board for Claude Code, shown on a small USB bar screen on your desk. The screen, the feed (`lcd.cjs`) and the menu bar app are all called Tabby Pro.
+clave now is a live attention board for Claude Code, shown on a small USB bar screen on your desk. The screen, the feed (`lcd.cjs`) and the menu bar app are all called clave now.
+
+clave now is a [clave](https://clave.one) product. It started as a fork of [Tabby Pro](https://github.com/NaveenDA/tabby-pro) by NaveenDA (MIT License, see `LICENSE`).
 
 It answers one question at a glance: **what is Claude Code doing, and does any session need me?**
 
-![Tabby Pro on the desk](docs/desk-close.jpg)
+![clave now on the desk](docs/desk-close.jpg)
 
 ![The bar screen beside a laptop and two monitors](docs/desk-wide.jpg)
 
@@ -12,7 +14,7 @@ It answers one question at a glance: **what is Claude Code doing, and does any s
 
 - The **left** side is for the agent: the session in focus, its state, what it is doing right now, its last actions, and its cost and running time.
 - The **right** side is for you: how many sessions wait on you, the context window, your 5 hour and 7 day usage, and every session with a coloured state.
-- The **middle** is the live work map of tool calls, drawn bigger, with a radar sweep that turns while a session is working. The map is drawn by [lot-map](https://github.com/alexeyw/lot-map)'s own code (MIT), served by Tabby Pro's work map server (`workmap/`).
+- The **middle** is the live work map of tool calls, drawn bigger, with a radar sweep that turns while a session is working. The map is drawn by [lot-map](https://github.com/alexeyw/lot-map)'s own code (MIT), served by clave now's work map server (`workmap/`).
 
 | Dot | Meaning |
 | --- | --- |
@@ -30,7 +32,7 @@ It switches by itself. A session waiting on you takes the screen. Sessions that 
 - A Thermalright Trofeo Vision 9.16 LCD (1920 x 462 over USB-C). It is not a monitor, so it needs no video port.
 - [trcc-linux](https://pypi.org/project/trcc-linux/) (`pipx install trcc-linux`, plus `brew install p7zip ffmpeg` on a Mac). It talks to the screen.
 - Node 22 or later.
-- The `work-map.sh` hook in your Claude Code settings (below). The feed starts the work map server itself (`workmap/server.cjs`, port 47321, this Mac only).
+- The `work-map.sh` hook in your Claude Code settings (below). The feed starts the work map server itself (`workmap/server.cjs`, port 47331, this Mac only).
 - The [lot-map](https://github.com/alexeyw/lot-map) plugin, whose drawing code the map uses: `claude plugin install lot-map --marketplace alexeyw/lot-map` (it also shows the map in a pane beside the chat). Another copy of lot-map works too: set `LOT_MAP_DIR` to its folder.
 
 ## Set up
@@ -45,27 +47,27 @@ Then add the status line, so each session reports its cost, context and usage. I
 ```json
 "statusLine": {
   "type": "command",
-  "command": "/full/path/to/tabby-pro/statusline.sh",
+  "command": "/full/path/to/clave-now/statusline.sh",
   "refreshInterval": 5
 }
 ```
 
-The script posts each session's data to this machine only (port 47323) and prints a short line in the terminal. Already using another status line? Put its command after the script's, and its line is shown instead of Tabby Pro's: `"command": "/full/path/to/tabby-pro/statusline.sh /path/to/other-statusline.sh"`. To remove it, delete that one entry (or put the other command back on its own).
+The script posts each session's data to this machine only (port 47333) and prints a short line in the terminal. Already using another status line? Put its command after the script's, and its line is shown instead of clave now's: `"command": "/full/path/to/clave-now/statusline.sh /path/to/other-statusline.sh"`. To remove it, delete that one entry (or put the other command back on its own).
 
 Then add the work map hook, so the map can follow each session's tool calls, questions and answers. In the `hooks` of the same file, add this command to each of these events, next to any hooks already there:
 
 ```json
 "hooks": {
-  "SessionStart":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "UserPromptSubmit":   [{ "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "PreToolUse":         [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "PostToolUse":        [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "Notification":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "Stop":               [{ "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "SubagentStop":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "PreCompact":         [{ "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }],
-  "SessionEnd":         [{ "hooks": [{ "type": "command", "command": "/full/path/to/tabby-pro/work-map.sh" }] }]
+  "SessionStart":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "UserPromptSubmit":   [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "PreToolUse":         [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "PostToolUse":        [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "Notification":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "Stop":               [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "SubagentStop":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "PreCompact":         [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
+  "SessionEnd":         [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }]
 }
 ```
 
@@ -99,8 +101,8 @@ Options (environment variables):
 | `RAIN` | `1` turns on a falling-code background | off |
 | `TRCC_DEVICE` | USB id of the screen | `0416:5408` |
 | `API_PORT` | Port of the trcc API | 8765 |
-| `STATUS_PORT` | Port that `statusline.sh` posts to | 47323 |
-| `WORK_MAP_URL` | The work map server | `http://127.0.0.1:47321` |
+| `STATUS_PORT` | Port that `statusline.sh` posts to | 47333 |
+| `WORK_MAP_URL` | The work map server | `http://127.0.0.1:47331` |
 
 ## The extra views
 
@@ -110,8 +112,8 @@ With no Claude Code session running, the board has nothing to show, so the scree
 
 - **Flip clock:** hours, minutes and seconds on split-flap tiles, with the date.
 - **Review queue:** how many pull requests wait for your review (amber when above zero), and your own open ones as a ring like the sprint dial. Each spoke is one pull request, as long as it has been open (square root of the days, so a very old one does not squash the rest), oldest first from the top. The mark at its tip is the stage: filled is ready to merge (approved), a ring is waiting for review, half filled is changes requested, a dashed ring is a draft, and a red badge means failing checks. Beside the ring, a row of marks per repository. Colour is the repository: name up to a few in `config.local.json` as `"prRepos": { "my-backend": { "label": "BACKEND", "colour": "#a98bff" } }`, or the two with the most open get violet and pink; the rest are grey. Never titles. Needs `gh` logged in and your organisation in `config.local.json`: `{ "prOwner": "your-org" }`. That file stays out of git. Without it this view is skipped.
-- **Calendar:** the next meeting with a countdown (amber in the last ten minutes and while you are in one), who and how many, what comes after it, and today as a strip with a marker for now, plus the agenda. In the ten minutes before a meeting it takes a slot of its own every minute. It reads `~/.cache/tabby-pro/calendar.json`: `{ "at": <ms since 1970>, "events": [ { "title": "Daily Huddle", "start": "2026-11-26T10:00:00Z", "end": "2026-11-26T10:30:00Z", "allDay": false, "people": 8, "video": true } ] }`. Anything can write that file, and whatever writes it decides which calendar is shown, so point it at your work calendar only. A file not refreshed for 12 hours is ignored. On a screen others can see, set `"calendar": { "showTitles": false }` in `config.local.json` to show "Meeting" instead of titles.
-- **Sprint:** the current Notion sprint: days left, how far through it you are, tasks done, points, urgent and bug tasks not done, and the tasks counted per status. Beside the count of tasks added since the sprint began, one small bar per sprint day shows how many were created that day (by Notion's created time, so a task moved in from an older sprint does not count). A GitHub or Notion mark in the bottom right corner says where each view's numbers come from. It finds the sprint whose "Sprint status" is Current, so it follows the board week to week with no change here. Needs a read-only Notion integration shared with the board. Put its token in `~/.config/tabby-pro/notion-token` (or `NOTION_TOKEN`), and the two database ids under `notion` in `config.local.json`: `{ "notion": { "sprintsId": "...", "tasksId": "...", "userId": "optional, to count your own tasks" } }`. Without them this view is skipped.
+- **Calendar:** the next meeting with a countdown (amber in the last ten minutes and while you are in one), who and how many, what comes after it, and today as a strip with a marker for now, plus the agenda. In the ten minutes before a meeting it takes a slot of its own every minute. It reads `~/.cache/clave-now/calendar.json`: `{ "at": <ms since 1970>, "events": [ { "title": "Daily Huddle", "start": "2026-11-26T10:00:00Z", "end": "2026-11-26T10:30:00Z", "allDay": false, "people": 8, "video": true } ] }`. Anything can write that file, and whatever writes it decides which calendar is shown, so point it at your work calendar only. A file not refreshed for 12 hours is ignored. On a screen others can see, set `"calendar": { "showTitles": false }` in `config.local.json` to show "Meeting" instead of titles.
+- **Sprint:** the current Notion sprint: days left, how far through it you are, tasks done, points, urgent and bug tasks not done, and the tasks counted per status. Beside the count of tasks added since the sprint began, one small bar per sprint day shows how many were created that day (by Notion's created time, so a task moved in from an older sprint does not count). A GitHub or Notion mark in the bottom right corner says where each view's numbers come from. It finds the sprint whose "Sprint status" is Current, so it follows the board week to week with no change here. Needs a read-only Notion integration shared with the board. Put its token in `~/.config/clave-now/notion-token` (or `NOTION_TOKEN`), and the two database ids under `notion` in `config.local.json`: `{ "notion": { "sprintsId": "...", "tasksId": "...", "userId": "optional, to count your own tasks" } }`. Without them this view is skipped.
 - **CPU and memory dial** (below).
 
 GitHub and Notion are fetched every 10 minutes (`pullsEvery`, `notion.every` in minutes). A little out of date is fine for a desk screen.
@@ -120,7 +122,7 @@ GitHub and Notion are fetched every 10 minutes (`pullsEvery`, `notion.every` in 
 
 A dial with this Mac's CPU and memory use.
 
-The dial's artwork is a theme shared by someone else, so it is not in this repo. To turn it on, put two files in `~/.cache/tabby-pro/`:
+The dial's artwork is a theme shared by someone else, so it is not in this repo. To turn it on, put two files in `~/.cache/clave-now/`:
 
 - `dial.webm`: the theme's video, 1920 x 462, in a format the browser plays. From an mp4: `ffmpeg -i dial.mp4 -an -c:v libvpx-vp9 -b:v 0 -crf 30 -pix_fmt yuv420p dial.webm`
 - `dial-mask.png`: the theme's overlay picture (the lines and the CPU and MEM words), drawn from the left edge plus 320 pixels
@@ -131,7 +133,7 @@ Without them there is no dial, and nothing else changes. The numbers are drawn b
 
 ## On an iPhone
 
-An iPhone held sideways can be a Tabby Pro screen too, like StandBy. Swipe left and right between its screens:
+An iPhone held sideways can be a clave now screen too, like StandBy. Swipe left and right between its screens:
 
 - **Clock:** an analog clock with the month, the time in big digits with the date, and today's meetings with a countdown to the next one.
 - **Claude:** the same board as the bar screen, a part at a time: the session in focus with the work map, then the sessions waiting for you with your usage. The review queue and the sprint follow, two screens each, when they are set up.
@@ -144,11 +146,11 @@ The phone page is served by the feed, so it runs whenever `node lcd.cjs` does, a
 node lcd.cjs --no-screen   # or: npm run phone. No browser, no trcc, and no npm install needed.
 ```
 
-It prints an address for each of this Mac's network names. Open one in Safari on the phone (same network). A Safari tab cannot go full screen, so add it as an app: Share > Add to Home Screen, keep "Open as Web App" on, then open Tabby Pro from the Home Screen. It opens sideways with no Safari bars and no status bar.
+It prints an address for each of this Mac's network names. Open one in Safari on the phone (same network). A Safari tab cannot go full screen, so add it as an app: Share > Add to Home Screen, keep "Open as Web App" on, then open clave now from the Home Screen. It opens sideways with no Safari bars and no status bar.
 
 The page asks iOS to keep the screen on, which iOS grants only after a touch: while it has not, a quiet line at the top says "Tap once to keep the screen on". Low Power Mode refuses it, and so do Home Screen apps before iOS 18.4; then set Settings > Display & Brightness > Auto-Lock to Never. Leave the phone on a charger.
 
-The page is open to the network, so the address carries a pairing key (`?k=...`); the first visit with it leaves a cookie for the rest. The key is made on first run in `~/.config/tabby-pro/phone-key`. Delete that file to make a new key; every phone then needs the new address. This Mac itself needs no key (`http://127.0.0.1:47324/`). The board's live work map is passed through from the work map server, which itself only listens on this Mac. `PHONE_PORT` changes the port (47324); `PHONE=0` or `"phone": false` in `config.local.json` turns the phone page off. The month and the dates follow the phone's language; `&lang=en` in the address overrides it.
+The page is open to the network, so the address carries a pairing key (`?k=...`); the first visit with it leaves a cookie for the rest. The key is made on first run in `~/.config/clave-now/phone-key`. Delete that file to make a new key; every phone then needs the new address. This Mac itself needs no key (`http://127.0.0.1:47334/`). The board's live work map is passed through from the work map server, which itself only listens on this Mac. `PHONE_PORT` changes the port (47334); `PHONE=0` or `"phone": false` in `config.local.json` turns the phone page off. The month and the dates follow the phone's language; `&lang=en` in the address overrides it.
 
 ## How it works
 
@@ -161,10 +163,10 @@ Measured on a Mac: a picture takes about 22 ms to capture and 61 ms to send, so 
 
 ## Day to day
 
-- **Menu bar app (`menubar/build.sh`, installs `/Applications/Tabby Pro.app`):** a still screen-cat icon. It runs the feed in the mode that fits: with the bar screen plugged in, `node lcd.cjs` (the screen and the phone page); with none, `node lcd.cjs --no-screen` (the phone page alone, with the driver stopped, so nothing is drawn, sent or retried), and back when the screen returns. The menu says whether the screen runs and how many phones have the page open. **Pair a phone…** shows the page's address as a QR code for the phone's camera. **Phone page** turns it off, and then the feed stops with the screen as it used to. **Quit and stop Tabby Pro** (⌘Q) ends everything; **Quit, keep Tabby Pro running** appears while it runs. Start, stop and restart, **Refresh data now**, choose what the screen shows (including "only this one" and **Session titles and file names**, which blurs the words that could name a customer), open at login. After **Stop** nothing starts again by itself.
-- **`tabby-pro refresh`:** the same as Refresh data now, from a terminal. `tabby-pro status` says whether the feed is running.
+- **Menu bar app (`menubar/build.sh`, installs `/Applications/clave now.app`):** a still screen-cat icon. It runs the feed in the mode that fits: with the bar screen plugged in, `node lcd.cjs` (the screen and the phone page); with none, `node lcd.cjs --no-screen` (the phone page alone, with the driver stopped, so nothing is drawn, sent or retried), and back when the screen returns. The menu says whether the screen runs and how many phones have the page open. **Pair a phone…** shows the page's address as a QR code for the phone's camera. **Phone page** turns it off, and then the feed stops with the screen as it used to. **Quit and stop clave now** (⌘Q) ends everything; **Quit, keep clave now running** appears while it runs. Start, stop and restart, **Refresh data now**, choose what the screen shows (including "only this one" and **Session titles and file names**, which blurs the words that could name a customer), open at login. After **Stop** nothing starts again by itself.
+- **`clave-now refresh`:** the same as Refresh data now, from a terminal. `clave-now status` says whether the feed is running.
 - **Hooks (in `~/.claude/settings.json`):** `statusline.sh` (live data), `auto-title.sh` (UserPromptSubmit: names a session from its first words, then a short Haiku title after your third prompt, never touching a name you set), `session-end.sh` (SessionEnd: a closed session leaves the board at once).
-- **Caches in `~/.cache/tabby-pro/`:** `sprint.json` (the Notion sprint; written by the feed with a Notion token, or by hand), `github.json` (the latest pull request counts and when they were fetched), `calendar.json`, and `sprint-history.jsonl` (one line each time your closed count changes, the start of a closed-per-day graph).
+- **Caches in `~/.cache/clave-now/`:** `sprint.json` (the Notion sprint; written by the feed with a Notion token, or by hand), `github.json` (the latest pull request counts and when they were fetched), `calendar.json`, and `sprint-history.jsonl` (one line each time your closed count changes, the start of a closed-per-day graph).
 - **Self-healing:** the feed starts the work map server if it is down, and reloads the page if its script did not start. When the screen hangs, it pauses and restarts trcc every 30 seconds (killed outright, since a trcc told to quit mid-retry can crash in libusb) until the cable is replugged. It adds Homebrew's folders to its PATH, so `gh` is found when the menu bar app starts it.
 
 ## Limits
@@ -180,9 +182,9 @@ Measured on a Mac: a picture takes about 22 ms to capture and 61 ms to send, so 
 - `lcd.html`: the page, 1920 x 462
 - `statusline.sh`, `work-map.sh`, `auto-title.sh`, `session-end.sh`: the Claude Code hooks
 - `workmap/`: the work map server (`server.cjs`) and `vendor.mjs`, which builds lot-map's drawing code into `vendor/` (not in git)
-- `tabby-pro`: the command line (`refresh`, `status`)
+- `clave-now`: the command line (`refresh`, `status`)
 - `phone/`: the iPhone page (`index.html`, its icon) and its server (`server.cjs`, started by `lcd.cjs`)
-- `menubar/`: the menu bar app (`TabbyPro.swift`, `build.sh`, `make-icon.cjs` and the icon)
+- `menubar/`: the menu bar app (`ClaveNow.swift`, `build.sh`, `make-icon.cjs` and the icon)
 - `calendar.swift`, `locked.swift`: small Mac helpers for the calendar and the lock state
 - `designs/`: prototypes of five different layouts (`lanes`, `board`, `orbs`, `cluster`, `matrix`) and `core.js`, the live data and state logic they share
 - `docs/`: the photos and screenshots at the top of this file

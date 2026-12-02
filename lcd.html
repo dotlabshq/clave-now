@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
-<title>Tabby Pro</title>
+<title>clave now</title>
 <!--
   The work map drawn for the Trofeo Vision bar screen (1920 x 462).
   Not for a normal browser window: lcd.cjs loads it at the work map server's address and
@@ -806,7 +806,7 @@ const Q = new URLSearchParams(location.search)
 const VIEW_EVERY = Number(Q.get('viewEvery') ?? 60) * 1000
 const VIEW_FOR = Number(Q.get('viewFor') ?? 10) * 1000
 const VIEWS = (Q.get('views') ?? 'dial,flip,calendar,review,sprint').split(',').filter(Boolean)
-// What you have chosen to see, set from the Tabby Pro menu (the feed reads ~/.config/tabby-pro/show.json). Anything not listed is shown.
+// What you have chosen to see, set from the clave now menu (the feed reads ~/.config/clave-now/show.json). Anything not listed is shown.
 //   { "views": { "flip": false }, "tiles": { "weather": false }, "pet": false, "meetingAlert": false }
 // Views: dial, flip, calendar, review, sprint. Tiles of the dial view: clock, weather, meeting, review, sprint.
 // "only" keeps one view up all the time and stops the rotation: "board" (the work map), "flip", "dial", "calendar", "review" or "sprint".
@@ -1076,7 +1076,7 @@ function tickReviewClock(now) {
 }
 
 // ---- the calendar view ---------------------------------------------------------------------
-// Today's events from the work calendar, read from ~/.cache/tabby-pro/calendar.json by display/lcd.cjs:
+// Today's events from the work calendar, read from ~/.cache/clave-now/calendar.json by display/lcd.cjs:
 //   { "at": 1700000000000, "events": [ { "title": "Daily Huddle", "start": "2026-11-26T10:00:00Z", "end": "...", "allDay": false, "people": 8, "video": true } ] }
 const clock = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 function todaysEvents() {
@@ -1434,13 +1434,13 @@ setInterval(render, 250)
 render()
 
 // ---- On an iPhone ----------------------------------------------------------------------------
-// phone/index.html shows this page in a frame, a part at a time (?phone=1). It picks the view with tabbyView(name) (null is the
-// board), skips views with nothing to show (tabbyReady), and asks tabbyActivity() whether Claude is busy, to switch between the
+// phone/index.html shows this page in a frame, a part at a time (?phone=1). It picks the view with claveView(name) (null is the
+// board), skips views with nothing to show (claveReady), and asks claveActivity() whether Claude is busy, to switch between the
 // board and its clock by itself.
 if (Q.get('phone')) {
-  window.tabbyView = name => showView(name)
-  window.tabbyReady = name => !!READY[name]?.()
-  window.tabbyActivity = () => activity
+  window.claveView = name => showView(name)
+  window.claveReady = name => !!READY[name]?.()
+  window.claveActivity = () => activity
 }
 </script>
 </body>

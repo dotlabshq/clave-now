@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The work map server: a live map of what each Claude Code session is doing, for the Tabby Pro board (lcd.html).
+// The work map server: a live map of what each Claude Code session is doing, for the clave now board (lcd.html).
 //
 // Claude Code tells it through its settings hooks (work-map.sh posts each hook's JSON here). For every session it keeps a
 // board in lot-map's shape (entries per station, counts, faults) and streams it to the board's pages. The drawing code is
@@ -15,16 +15,16 @@
 //
 //   node workmap/server.cjs        lcd.cjs starts it by itself when nothing answers on the port
 //
-// Environment: WORK_MAP_PORT (default 47321).
+// Environment: WORK_MAP_PORT (default 47331).
 
 const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const PORT = Number(process.env.WORK_MAP_PORT ?? 47321);
+const PORT = Number(process.env.WORK_MAP_PORT ?? 47331);
 const VENDOR = path.join(__dirname, 'vendor');
-const TITLES = path.join(os.homedir(), '.cache', 'tabby-pro', 'titles'); // the titles auto-title.sh gave sessions
+const TITLES = path.join(os.homedir(), '.cache', 'clave-now', 'titles'); // the titles auto-title.sh gave sessions
 const PROJECTS = path.join(os.homedir(), '.claude', 'projects'); // where Claude Code keeps session transcripts
 const KEEP = 80; // entries per board, as lot-map keeps
 const CREW = 12; // subagents shown at once
