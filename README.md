@@ -9,6 +9,10 @@ NaveenDA (MIT License, see `LICENSE`).
 
 It answers one question: **what is Claude Code doing, and does anything need me?**
 
+![The board on the bar screen: a session waiting for you, one working, one done (made-up data)](docs/bar-board.png)
+
+![The clave view: what waits on you in clave, and the work in flight (made-up data)](docs/bar-clave.png)
+
 - The **left** side is for the agent: the session in focus, its state, what it is doing right now, its last actions, and its cost and running time.
 - The **right** side is for you: how many sessions wait on you, the context window, your 5 hour and 7 day usage, and every session with a coloured state.
 - The **middle** is the live work map of tool calls, with a radar sweep that turns while a session is working. The map is drawn by [lot-map](https://github.com/alexeyw/lot-map)'s own code (MIT), served by clave now's work map server (`workmap/`).
@@ -194,6 +198,11 @@ Without them there is no dial, and nothing else changes. The numbers are drawn b
 
 An iPhone held sideways can be a clave now screen too, like StandBy. Swipe left and right between its screens:
 
+| | |
+| --- | --- |
+| ![Clock and calendar](docs/phone-clock.png) | ![The session in focus](docs/phone-board.png) |
+| ![Sessions waiting for you](docs/phone-you.png) | ![Your turn in clave](docs/phone-clave.png) |
+
 - **Clock:** an analog clock with the month, the time in big digits with the date, and today's meetings with a countdown to the next one.
 - **Claude:** the same board as the bar screen, a part at a time: the session in focus with the work map, then the sessions waiting for you with your usage. The review queue and the sprint follow, two screens each, when they are set up.
 
@@ -245,6 +254,7 @@ Measured on a Mac: a picture takes about 22 ms to capture and 61 ms to send, so 
 - `phone/`: the iPhone page (`index.html`, its icon) and its server (`server.cjs`, started by `lcd.cjs`)
 - `menubar/`: the menu bar app (`ClaveNow.swift`, `build.sh` for a checkout, `release.sh` for the release zip, `make-icon.cjs` and the icon)
 - `calendar.swift`, `locked.swift`: small Mac helpers for the calendar and the lock state
+- `docs/`: the screenshots in this file, taken from made-up data
 - `designs/`: prototypes of five different layouts (`lanes`, `board`, `orbs`, `cluster`, `matrix`) and `core.js`, the live data and state logic they share
 
 ## Licence
