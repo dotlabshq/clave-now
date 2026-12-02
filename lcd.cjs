@@ -102,7 +102,7 @@ try {
   // No config file: the defaults apply.
 }
 // The extra views fade in over the board now and then, one at a time, in this order.
-const VIEWS = process.env.VIEWS ?? config.views ?? 'dial,flip,calendar,review,sprint';
+const VIEWS = process.env.VIEWS ?? config.views ?? 'dial,flip,calendar,clave,review,sprint';
 const VIEW_EVERY = Number(process.env.VIEW_EVERY ?? process.env.DIAL_EVERY ?? config.viewEvery ?? 60); // seconds from one to the next; 0 turns them off
 const VIEW_FOR = Number(process.env.VIEW_FOR ?? process.env.DIAL_FOR ?? config.viewFor ?? 10); // seconds each stays up
 const PR_OWNER = process.env.PR_OWNER ?? config.prOwner ?? ''; // the GitHub organisation or user whose pull requests are counted
@@ -117,6 +117,14 @@ const NOTION = {
   tasksId: process.env.NOTION_TASKS_ID ?? config.notion?.tasksId ?? '',
   userId: config.notion?.userId ?? '', // your Notion user id, to count the tasks assigned to you (optional)
   every: Number(process.env.NOTION_EVERY ?? config.notion?.every ?? 10) * 60000,
+};
+// clave (https://clave.one): what waits on you, what you and your agents work on. The token is your personal API token from
+// clave's /account/tokens, read from CLAVE_TOKEN or ~/.config/clave-now/clave-token (mode 600), never put in this repo.
+// "clave": { "org": "dotlabs" } in config.local.json names the organization. Without a token or an org the clave view is not shown.
+const CLAVE = {
+  base: (process.env.CLAVE_URL ?? config.clave?.url ?? 'https://clave.one').replace(/\/$/, ''),
+  org: process.env.CLAVE_ORG ?? config.clave?.org ?? '',
+  every: Number(process.env.CLAVE_EVERY ?? config.clave?.every ?? 5) * 60000, // a full read even when the live stream is quiet
 };
 // Today's work calendar. Anything can write this file; the screen only reads it. See the README for its shape.
 // On a screen other people can see, set "calendar": { "showTitles": false } in config.local.json to show "Meeting" instead of the title.
@@ -460,6 +468,101 @@ async function recordSprint(data) {
   }
 }
 
+// ---- clave: your turn, and the work in flight ----------------------------------------------------
+function claveToken() {
+  if (process.env.CLAVE_TOKEN) return process.env.CLAVE_TOKEN.trim();
+  try {
+    return require('node:fs').readFileSync(path.join(os.homedir(), '.config', 'clave-now', 'clave-token'), 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
+async function claveGet(token, route) {
+  const response = await fetch(`${CLAVE.base}/v1/mcp${route}`, {
+    headers: { authorization: `Bearer ${token}`, 'x-org-id': CLAVE.org, accept: 'application/json' },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error(`clave answered ${response.status} on ${route}`);
+  return response.json();
+}
+
+/**
+ * What the clave view needs, from two reads. "Your turn" is what only you can move: requests and questions assigned to you
+ * (clave matches your names), and, for an owner or admin, approvals assigned to nobody. Then reviews you are the reviewer of,
+ * your open items (yours or your agents'), and frozen projects. Titles and short reasons only; no descriptions leave clave.
+ */
+async function readClave(token) {
+  const [session, inbox] = await Promise.all([claveGet(token, '/session'), claveGet(token, '/inbox')]);
+  const items = new Map((session.openItems ?? []).map((i) => [i.id, i]));
+  const titleOf = new Map((inbox.requests ?? []).map((r) => [r.id, r.itemTitle]));
+  const admin = ['owner', 'admin'].includes(session.role);
+  const asked = new Map((session.asked ?? []).map((r) => [r.id, r]));
+  for (const r of inbox.requests ?? []) if (admin && r.kind === 'approval' && !r.assignee && !asked.has(r.id)) asked.set(r.id, r);
+  const link = (item) => `${CLAVE.base}/app?item=${encodeURIComponent(item)}&view=inbox`;
+  const turn = [...asked.values()].map((r) => ({
+    id: r.id, kind: r.kind, cls: r.cls || null, why: r.why, item: r.item,
+    title: titleOf.get(r.id) || items.get(r.item)?.title || '', no: items.get(r.item)?.no ?? null, link: link(r.item),
+  }));
+  const reviews = (inbox.reviews ?? []).filter((v) => v.reviewer && v.reviewer === session.actor)
+    .map((v) => ({ id: v.id, title: v.title, owner: v.owner, link: link(v.id) }));
+  const open = (session.openItems ?? []).map((i) => ({ id: i.id, no: i.no, title: i.title, status: i.status, state: i.agent_state, project: i.project }));
+  return { at: Date.now(), org: CLAVE.org, actor: session.actor, turn, reviews, open, freezes: session.freezes ?? [] };
+}
+
+/**
+ * clave's live stream (GET /events, server-sent events) says "something changed" with no detail; on each one the view is read
+ * again, a second later so a burst of events makes one read. It reconnects by itself; the timer still reads every CLAVE.every.
+ */
+function followClave(token, onChange) {
+  let stopped = false;
+  let timer = null;
+  const changed = () => { clearTimeout(timer); timer = setTimeout(onChange, 1000); };
+  (async () => {
+    while (!stopped) {
+      try {
+        const response = await fetch(`${CLAVE.base}/v1/mcp/events`, { headers: { authorization: `Bearer ${token}`, 'x-org-id': CLAVE.org, accept: 'text/event-stream' } });
+        if (!response.ok || !response.body) throw new Error(`clave events answered ${response.status}`);
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for await (const chunk of response.body) {
+          buffer += decoder.decode(chunk, { stream: true });
+          let end;
+          while ((end = buffer.indexOf('\n\n')) >= 0) {
+            const block = buffer.slice(0, end);
+            buffer = buffer.slice(end + 2);
+            if (block.split('\n').some((line) => line.startsWith('data:'))) changed(); // ": ping" lines are comments
+          }
+        }
+      } catch {
+        // Dropped or refused: wait, then try again. The timer keeps the view fresh meanwhile.
+      }
+      if (!stopped) await sleep(30000);
+    }
+  })();
+  return () => { stopped = true; clearTimeout(timer); };
+}
+
+/** Read clave now and on every change. Without a token or an org the clave view is simply not shown. */
+function startClave(feed) {
+  const token = claveToken();
+  if (!token || !CLAVE.org) return null;
+  let lastError = '';
+  const push = async () => {
+    try {
+      await feed.push('setClave', await readClave(token));
+      lastError = '';
+    } catch (error) {
+      if (error.message !== lastError) log('clave:', error.message);
+      lastError = error.message;
+    }
+  };
+  push();
+  refreshers.push(push);
+  followClave(token, push);
+  return setInterval(push, CLAVE.every);
+}
+
 /** Ask Notion every ten minutes. With no token, or no ids, the sprint view is simply not shown. */
 function startSprint(feed) {
   const token = notionToken();
@@ -795,7 +898,7 @@ function startPhone() {
 /** With --no-screen: no bar screen, no browser, no trcc. Only the data, for the phone page. */
 async function mainNoScreen() {
   const receiver = startStatusReceiver(feed);
-  const timers = [startSensors(feed), startPulls(feed), startSprint(feed), startCalendar(feed), startWeather(feed), startLockWatch(feed), startShow(feed)];
+  const timers = [startSensors(feed), startPulls(feed), startSprint(feed), startClave(feed), startCalendar(feed), startWeather(feed), startLockWatch(feed), startShow(feed)];
   const phone = startPhone();
   if (!phone) log('the phone page is turned off (PHONE=0 or "phone": false), so nothing would be shown: set it back on');
   // The phone's board comes from the work map server: bring it back if it goes down.
@@ -826,7 +929,7 @@ async function main() {
   if (preview) {
     const previewSensors = startSensors(feed);
     const previewPulls = startPulls(feed);
-    const previewOthers = [startSprint(feed), startCalendar(feed), startWeather(feed), startShow(feed)];
+    const previewOthers = [startSprint(feed), startClave(feed), startCalendar(feed), startWeather(feed), startShow(feed)];
     await page.waitForTimeout(Number(process.env.PREVIEW_WAIT_MS || 2000));
     if (process.env.DEBUG_PAGE) console.log('page:', JSON.stringify(await page.evaluate(() => ({ body: document.body.className, setShow: typeof window.setShow, titleFilter: getComputedStyle(document.getElementById('title')).filter }))));
     clearInterval(previewSensors);
@@ -846,7 +949,7 @@ async function main() {
   const receiver = startStatusReceiver(feed);
   const sensorTimer = startSensors(feed);
   const pullsTimer = startPulls(feed);
-  const otherTimers = [startSprint(feed), startCalendar(feed), startWeather(feed), startLockWatch(feed), startShow(feed)];
+  const otherTimers = [startSprint(feed), startClave(feed), startCalendar(feed), startWeather(feed), startLockWatch(feed), startShow(feed)];
   const phone = startPhone();
   let stopping = false;
   const shutdown = async () => {

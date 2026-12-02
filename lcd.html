@@ -89,6 +89,24 @@
   .rv-foot{position:absolute;left:0;width:1920px;top:424px;text-align:center;font-size:14px;letter-spacing:5px;color:#3d4d6d}
   .rv-foot.stale{color:#ffb224} /* data that nobody has refreshed for a while: do not trust the numbers */
 
+  /* The clave view: what waits on you on the left, the work in flight on the right. It reuses the review view's panels. */
+  #clave{background:var(--bg)}
+  #clp-left{left:70px} #clp-right{left:1000px}
+  #clp-left.quiet .rv-num{font-size:120px;line-height:120px;color:#3f6f55;text-shadow:none}
+  #clp-left.quiet .rv-sub{color:#56627a}
+  #clp-left.quiet .rv-label{color:#4d5d85}
+  #clp-left.quiet .rv-label i{background:#3f6f55;box-shadow:none}
+  .cl-list{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+  .cl-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;align-items:baseline;font-size:20px}
+  .cl-tag{font-size:14px;letter-spacing:3px;font-weight:700;color:var(--amber);white-space:nowrap}
+  .cl-tag.q{color:#8fbfff} .cl-tag.run{color:var(--blue)} .cl-tag.rev{color:var(--teal)}
+  .cl-t{color:#e8f1ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cl-t small{display:block;font-size:15px;color:#7488ad;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cl-meta{font-size:15px;letter-spacing:3px;color:#56627a;margin-top:6px}
+  .cl-meta b{color:var(--amber);font-weight:700}
+  #clmark{position:absolute;right:56px;bottom:36px;font:700 22px/1 var(--font-head);letter-spacing:4px;color:var(--blue);text-shadow:0 0 10px var(--glow)}
+  html.private .cl-t{filter:blur(9px)}
+
   /* The sprint view reuses the review view's frame and panels. */
   #sprint{background:var(--bg)}
   /* The sprint view, for your own tasks: the task dial on the left, and on the right how the sprint is moving (time against work). */
@@ -378,6 +396,20 @@
     <div class="rv-body" id="rvopenbody"></div>
   </div>
   <div class="rv-foot" id="rvfoot"></div>
+</div>
+
+<div id="clave" class="layer">
+  <svg id="clframe" width="1920" height="462" viewBox="0 0 1920 462"></svg>
+  <div class="rvp" id="clp-left">
+    <div class="rv-label amber" id="cll1"><i></i>YOUR TURN IN CLAVE</div>
+    <div class="rv-body"><div class="rv-numwrap"><div class="rv-num amber" id="clturn">--</div><div class="rv-sub" id="clturnsub"></div></div><div class="cl-list" id="clturnlist"></div></div>
+  </div>
+  <div class="rvp" id="clp-right">
+    <div class="rv-label"><i></i>IN FLIGHT</div>
+    <div class="rv-body"><div class="rv-numwrap"><div class="rv-num" id="clopen">--</div><div class="rv-sub" id="clopensub"></div></div><div class="cl-list" id="clopenlist"></div></div>
+  </div>
+  <div id="clmark">CLAVE</div>
+  <div class="rv-foot" id="clfoot"></div>
 </div>
 
 <div id="sprint" class="layer">
@@ -805,7 +837,7 @@ const rain = (() => {
 const Q = new URLSearchParams(location.search)
 const VIEW_EVERY = Number(Q.get('viewEvery') ?? 60) * 1000
 const VIEW_FOR = Number(Q.get('viewFor') ?? 10) * 1000
-const VIEWS = (Q.get('views') ?? 'dial,flip,calendar,review,sprint').split(',').filter(Boolean)
+const VIEWS = (Q.get('views') ?? 'dial,flip,calendar,clave,review,sprint').split(',').filter(Boolean)
 // What you have chosen to see, set from the clave now menu (the feed reads ~/.config/clave-now/show.json). Anything not listed is shown.
 //   { "views": { "flip": false }, "tiles": { "weather": false }, "pet": false, "meetingAlert": false }
 // Views: dial, flip, calendar, review, sprint. Tiles of the dial view: clock, weather, meeting, review, sprint.
@@ -839,6 +871,19 @@ window.setSensors = s => { sensors = s; $('dcpu').textContent = s.cpu; $('dmem')
 window.setPulls = p => { pulls = p; paintPulls() }
 window.setSprint = s => { sprint = s; paintSprint() }
 window.setCalendar = c => { calendar = c; paintCalendar() }
+// clave: what waits on you (approvals and questions only you can move) and the work in flight. A request that was not there before
+// takes the screen for a while, like a waiting question; it never covers a waiting Claude question or a meeting alert.
+let clave = null
+const claveSeen = new Set()
+let claveAlertUntil = 0
+window.setClave = c => {
+  const first = clave === null
+  clave = c
+  const fresh = (c.turn ?? []).filter(r => !claveSeen.has(r.id))
+  for (const r of c.turn ?? []) claveSeen.add(r.id)
+  if (!first && fresh.length > 0) claveAlertUntil = Date.now() + 30000 // the first read only learns what is already there
+  paintClave()
+}
 // The weather, shown in the information column of the dial view. Missing data hides its tile.
 let weather = null
 window.setWeather = w => { weather = w; paintInfo() }
@@ -849,6 +894,8 @@ $('dialvideo').play().catch(() => {})
 const READY = { dial: () => dialOk && sensors !== null, flip: () => true,
 // The review view shows when a pull request waits on you or you have one open (the ring). With neither, it sits out.
 review: () => pulls !== null && (pulls.review > 0 || (pulls.mine?.length ?? pulls.open) > 0), sprint: () => sprint !== null && !sprint.none,
+  // The clave view shows when something waits on you, a review is yours, or you or your agents have work open.
+  clave: () => clave !== null && (clave.turn.length + clave.reviews.length + clave.open.length) > 0,
   // A calendar file nobody has refreshed for twelve hours would show the wrong day, so the view sits out. It also sits out
   // when nothing is left today (no meeting now or later): a calendar that never comes round means a clear day.
   calendar: () => calendar !== null && Date.now() - (calendar.at ?? 0) < 12 * 3600000 && todaysEvents().some(e => e.e > Date.now()) }
@@ -880,7 +927,7 @@ function showView(name) {
   else if (locked) name = 'flip'
   else if (name === null && home()) { name = home(); resting = true }
   shown = name
-  for (const n of ['dial', 'flip', 'review', 'sprint', 'calendar', 'meet']) $(n).classList.toggle('on', n === name)
+  for (const n of ['dial', 'flip', 'review', 'sprint', 'calendar', 'clave', 'meet']) $(n).classList.toggle('on', n === name)
 }
 
 // ---- the pet's walk ------------------------------------------------------------------------
@@ -974,6 +1021,37 @@ function meetTick() {
   } else if (shown === 'meet') showView(null)
 }
 setInterval(meetTick, 500)
+// A new clave request holds the clave view up for 30 seconds, then the board comes back. Claude's own questions come first.
+function claveTick() {
+  const now = Date.now()
+  if (now < claveAlertUntil && !waitingNow && now >= alertUntil && !locked) { if (shown !== 'clave') showView('clave') }
+  else if (claveAlertUntil && now >= claveAlertUntil) { claveAlertUntil = 0; if (shown === 'clave' && show.only !== 'clave') showView(null) }
+}
+setInterval(claveTick, 1000)
+
+function paintClave() {
+  if (!clave) return
+  const n = clave.turn.length
+  $('clturn').textContent = n
+  $('clp-left').classList.toggle('quiet', n === 0)
+  $('clturnsub').textContent = n === 0 ? 'nothing waits on you' : n === 1 ? 'one waits on you' : `${n} wait on you`
+  const ref = r => (r.no != null ? `#${r.no} ` : '')
+  const tag = r => r.kind === 'question' ? '<span class="cl-tag q">QUESTION</span>' : `<span class="cl-tag">APPROVAL${r.cls ? ` ${esc(r.cls)}` : ''}</span>`
+  $('clturnlist').innerHTML = n === 0 ? '<div class="rnone">ALL CLEAR</div>'
+    : clave.turn.slice(0, 3).map(r => `<div class="cl-row">${tag(r)}<span class="cl-t">${esc(ref(r) + (r.title || 'Untitled'))}<small>${esc(r.why || '')}</small></span></div>`).join('')
+      + (n > 3 ? `<div class="rmore">+ ${n - 3} MORE IN CLAVE</div>` : '')
+  const open = clave.open
+  $('clopen').textContent = open.length
+  $('clopensub').textContent = open.length === 1 ? 'item open' : 'items open'
+  const state = i => i.state === 'review' ? '<span class="cl-tag rev">REVIEW</span>' : i.state ? `<span class="cl-tag run">${esc(String(i.state).toUpperCase())}</span>` : `<span class="cl-tag run">${esc(String(i.status).toUpperCase())}</span>`
+  const rows = open.slice(0, 4).map(i => `<div class="cl-row">${state(i)}<span class="cl-t">${esc(ref(i) + i.title)}${i.project ? `<small>${esc(i.project)}</small>` : ''}</span></div>`).join('')
+  const meta = [clave.reviews.length ? `<b>${clave.reviews.length}</b> TO REVIEW` : '', clave.freezes.length ? `<b>${clave.freezes.length}</b> FROZEN` : ''].filter(Boolean).join(' &nbsp;·&nbsp; ')
+  $('clopenlist').innerHTML = (rows || '<div class="rnone">NOTHING OPEN</div>') + (open.length > 4 ? `<div class="rmore">+ ${open.length - 4} MORE</div>` : '') + (meta ? `<div class="cl-meta">${meta}</div>` : '')
+  const mins = Math.max(0, Math.round((Date.now() - clave.at) / 60000))
+  $('clfoot').textContent = `${String(clave.org).toUpperCase()} · ${mins < 1 ? 'UPDATED JUST NOW' : `UPDATED ${mins} MIN AGO`}`
+  $('clfoot').classList.toggle('stale', mins > 30)
+}
+setInterval(paintClave, 60000) // keeps "updated N min ago" true between reads
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 let turn = 0
 ;(async () => {
@@ -1066,6 +1144,7 @@ function hudFrame(svgId, p, centre = true) {
 hudFrame('rvframe', 'rv')
 hudFrame('spframe', 'sp', false)
 hudFrame('caframe', 'ca')
+hudFrame('clframe', 'cl')
 function tickReviewClock(now) {
   const d = new Date(now)
   for (const p of ['rv', 'sp', 'ca']) {
@@ -1440,7 +1519,7 @@ render()
 if (Q.get('phone')) {
   window.claveView = name => showView(name)
   window.claveReady = name => !!READY[name]?.()
-  window.claveActivity = () => activity
+  window.claveActivity = () => ({ ...activity, claveAlert: Date.now() < claveAlertUntil })
 }
 </script>
 </body>

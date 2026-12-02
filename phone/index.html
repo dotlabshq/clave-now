@@ -94,7 +94,7 @@
 </style>
 </head>
 <body>
-<iframe id="hud" title="Claude Code board" src="/lcd?phone=1&viewEvery=0&views=review,sprint"></iframe>
+<iframe id="hud" title="Claude Code board" src="/lcd?phone=1&viewEvery=0&views=clave,review,sprint"></iframe>
 <div id="pages">
   <section class="page standby" data-name="standby">
     <div id="analog"></div>
@@ -116,6 +116,8 @@
   <!-- Claude pages: each shows part of the board (x from, x to, on the 1920 wide page) and one of its views. -->
   <section class="page claude" data-name="agent" data-crop="0,1200"></section>
   <section class="page claude" data-name="you" data-crop="1200,1920"></section>
+  <section class="page claude" data-name="clave-turn" data-view="clave" data-crop="0,960"></section>
+  <section class="page claude" data-name="clave-flight" data-view="clave" data-crop="960,1920"></section>
   <section class="page claude" data-name="review-wait" data-view="review" data-crop="0,960"></section>
   <section class="page claude" data-name="review-mine" data-view="review" data-crop="960,1920"></section>
   <section class="page claude" data-name="sprint-ring" data-view="sprint" data-crop="0,960"></section>
@@ -413,21 +415,23 @@ setInterval(() => document.body.classList.toggle('offline', Date.now() - lastSee
 // A question brings up "you" at once. With nothing working or waiting for two minutes, back to StandBy; work brings the board
 // back. A swipe of yours is left alone for three minutes (a new question still wins).
 const QUIET_MS = 2 * 60000, HANDS_OFF_MS = 3 * 60000
-let auto = false, handsOffUntil = 0, lastBusy = 0, wasWaiting = false
+let auto = false, handsOffUntil = 0, lastBusy = 0, wasWaiting = false, wasClave = false
 pages.addEventListener('touchstart', () => { auto = false }, { passive: true })
 pages.addEventListener('scroll', () => { if (!auto) handsOffUntil = Date.now() + HANDS_OFF_MS }, { passive: true })
 setInterval(() => {
   const act = board()?.claveActivity?.()
   if (!act) return
   const now = Date.now()
-  const busy = act.working || act.waiting
+  const busy = act.working || act.waiting || act.claveAlert // a new clave request keeps its page up like work does
   if (busy) lastBusy = now
   const onClaude = current()?.classList.contains('claude')
   if (act.waiting && !wasWaiting) goTo('you')
+  else if (act.claveAlert && !wasClave) goTo('clave-turn') // a new clave request: its page, once
   else if (now < handsOffUntil) { /* yours for now */ }
-  else if (busy && !onClaude) goTo(act.waiting ? 'you' : 'agent')
+  else if (busy && !onClaude) goTo(act.waiting ? 'you' : act.claveAlert ? 'clave-turn' : 'agent')
   else if (!busy && onClaude && now - lastBusy > QUIET_MS) goTo('standby')
   wasWaiting = act.waiting
+  wasClave = !!act.claveAlert
 }, 2000)
 
 // ---- Run. ----
