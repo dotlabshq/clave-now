@@ -120,10 +120,14 @@ const NOTION = {
 };
 // clave (https://clave.one): what waits on you, what you and your agents work on. The token is your personal API token from
 // clave's /account/tokens, read from CLAVE_TOKEN or ~/.config/clave-now/clave-token (mode 600), never put in this repo.
-// "clave": { "org": "dotlabs" } in config.local.json names the organization. Without a token or an org the clave view is not shown.
+// "clave": { "org": "dotlabs", "handle": "basri", "names": ["Basri"] } in config.local.json: the organization, your handle (your
+// agents are <team>@<handle>) and any other name items or requests carry for you. clave knows a personal token only by your user
+// id, so these names are how the view finds yours. Without a token or an org the clave view is not shown.
 const CLAVE = {
   base: (process.env.CLAVE_URL ?? config.clave?.url ?? 'https://clave.one').replace(/\/$/, ''),
   org: process.env.CLAVE_ORG ?? config.clave?.org ?? '',
+  handle: (process.env.CLAVE_HANDLE ?? config.clave?.handle ?? '').toLowerCase(),
+  names: (config.clave?.names ?? []).map((n) => String(n).toLowerCase()),
   every: Number(process.env.CLAVE_EVERY ?? config.clave?.every ?? 5) * 60000, // a full read even when the live stream is quiet
 };
 // Today's work calendar. Anything can write this file; the screen only reads it. See the README for its shape.
@@ -487,26 +491,43 @@ async function claveGet(token, route) {
   return response.json();
 }
 
+/** All open items of the plan (plan.json: years → quarters → units → items), wherever they sit. */
+function planItems(plan) {
+  const out = [];
+  const walk = (o) => {
+    if (Array.isArray(o)) o.forEach(walk);
+    else if (o && typeof o === 'object') {
+      if (typeof o.id === 'string' && typeof o.title === 'string' && typeof o.status === 'string' && 'owner' in o) out.push(o);
+      else Object.values(o).forEach(walk);
+    }
+  };
+  walk(plan);
+  return out.filter((i) => i.status === 'planned' || i.status === 'active');
+}
+
 /**
- * What the clave view needs, from two reads. "Your turn" is what only you can move: requests and questions assigned to you
- * (clave matches your names), and, for an owner or admin, approvals assigned to nobody. Then reviews you are the reviewer of,
- * your open items (yours or your agents'), and frozen projects. Titles and short reasons only; no descriptions leave clave.
+ * What the clave view needs, from three reads. "Your turn" is what only you can move: requests and questions assigned to one of
+ * your names (or to your user id), and, for an owner or admin, approvals assigned to nobody. Then reviews that name you, the open
+ * items owned by you or your agents (<team>@<handle>), and frozen projects. Titles and short reasons only; no descriptions leave clave.
  */
 async function readClave(token) {
-  const [session, inbox] = await Promise.all([claveGet(token, '/session'), claveGet(token, '/inbox')]);
-  const items = new Map((session.openItems ?? []).map((i) => [i.id, i]));
-  const titleOf = new Map((inbox.requests ?? []).map((r) => [r.id, r.itemTitle]));
+  const [session, inbox, plan] = await Promise.all([claveGet(token, '/session'), claveGet(token, '/inbox'), claveGet(token, '/plan.json')]);
+  const names = new Set([String(session.actor ?? '').toLowerCase(), CLAVE.handle, ...CLAVE.names].filter(Boolean));
+  const me = (v) => !!v && names.has(String(v).toLowerCase());
+  const mineOrAgents = (v) => me(v) || (!!CLAVE.handle && String(v ?? '').toLowerCase().replace(/^agent:/, '').endsWith(`@${CLAVE.handle}`));
+  const items = planItems(plan);
+  const byId = new Map(items.map((i) => [i.id, i]));
   const admin = ['owner', 'admin'].includes(session.role);
-  const asked = new Map((session.asked ?? []).map((r) => [r.id, r]));
-  for (const r of inbox.requests ?? []) if (admin && r.kind === 'approval' && !r.assignee && !asked.has(r.id)) asked.set(r.id, r);
   const link = (item) => `${CLAVE.base}/app?item=${encodeURIComponent(item)}&view=inbox`;
-  const turn = [...asked.values()].map((r) => ({
+  const turn = (inbox.requests ?? []).filter((r) => me(r.assignee) || (admin && r.kind === 'approval' && !r.assignee)).map((r) => ({
     id: r.id, kind: r.kind, cls: r.cls || null, why: r.why, item: r.item,
-    title: titleOf.get(r.id) || items.get(r.item)?.title || '', no: items.get(r.item)?.no ?? null, link: link(r.item),
+    title: r.itemTitle || byId.get(r.item)?.title || '', no: byId.get(r.item)?.no ?? null, link: link(r.item),
   }));
-  const reviews = (inbox.reviews ?? []).filter((v) => v.reviewer && v.reviewer === session.actor)
-    .map((v) => ({ id: v.id, title: v.title, owner: v.owner, link: link(v.id) }));
-  const open = (session.openItems ?? []).map((i) => ({ id: i.id, no: i.no, title: i.title, status: i.status, state: i.agent_state, project: i.project }));
+  const reviews = (inbox.reviews ?? []).filter((v) => me(v.reviewer)).map((v) => ({ id: v.id, title: v.title, owner: v.owner, link: link(v.id) }));
+  // Active first, then planned; within each, the newest number first.
+  const open = items.filter((i) => mineOrAgents(i.owner))
+    .sort((a, b) => (a.status === b.status ? (b.no ?? 0) - (a.no ?? 0) : a.status === 'active' ? -1 : 1))
+    .map((i) => ({ id: i.id, no: i.no ?? null, title: i.title, status: i.status, state: null, owner: i.owner, project: i.project || null }));
   return { at: Date.now(), org: CLAVE.org, actor: session.actor, turn, reviews, open, freezes: session.freezes ?? [] };
 }
 

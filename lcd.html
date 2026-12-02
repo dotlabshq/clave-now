@@ -1044,7 +1044,8 @@ function paintClave() {
   $('clopen').textContent = open.length
   $('clopensub').textContent = open.length === 1 ? 'item open' : 'items open'
   const state = i => i.state === 'review' ? '<span class="cl-tag rev">REVIEW</span>' : i.state ? `<span class="cl-tag run">${esc(String(i.state).toUpperCase())}</span>` : `<span class="cl-tag run">${esc(String(i.status).toUpperCase())}</span>`
-  const rows = open.slice(0, 4).map(i => `<div class="cl-row">${state(i)}<span class="cl-t">${esc(ref(i) + i.title)}${i.project ? `<small>${esc(i.project)}</small>` : ''}</span></div>`).join('')
+  const who = i => [String(i.owner ?? '').replace(/^agent:/, '').replace(/@.*$/, ''), i.project].filter(Boolean).join(' · ')
+  const rows = open.slice(0, 4).map(i => `<div class="cl-row">${state(i)}<span class="cl-t">${esc(ref(i) + i.title)}${who(i) ? `<small>${esc(who(i))}</small>` : ''}</span></div>`).join('')
   const meta = [clave.reviews.length ? `<b>${clave.reviews.length}</b> TO REVIEW` : '', clave.freezes.length ? `<b>${clave.freezes.length}</b> FROZEN` : ''].filter(Boolean).join(' &nbsp;·&nbsp; ')
   $('clopenlist').innerHTML = (rows || '<div class="rnone">NOTHING OPEN</div>') + (open.length > 4 ? `<div class="rmore">+ ${open.length - 4} MORE</div>` : '') + (meta ? `<div class="cl-meta">${meta}</div>` : '')
   const mins = Math.max(0, Math.round((Date.now() - clave.at) / 60000))
