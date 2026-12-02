@@ -1,20 +1,18 @@
 # clave now
 
-clave now is a live attention board for Claude Code, shown on a small USB bar screen on your desk. The screen, the feed (`lcd.cjs`) and the menu bar app are all called clave now.
+clave now shows, at a glance, what your Claude Code sessions are doing and what waits on you in
+[clave](https://clave.one): on an iPhone held sideways, on a small USB bar screen on your desk, or both. A menu bar app on the
+Mac runs it.
 
-clave now is a [clave](https://clave.one) product. It started as a fork of [Tabby Pro](https://github.com/NaveenDA/tabby-pro) by NaveenDA (MIT License, see `LICENSE`).
+clave now is a [clave](https://clave.one) product. It is forked from [Tabby Pro](https://github.com/NaveenDA/tabby-pro) by
+NaveenDA (MIT License, see `LICENSE`).
 
-It answers one question at a glance: **what is Claude Code doing, and does any session need me?**
-
-![clave now on the desk](docs/desk-close.jpg)
-
-![The bar screen beside a laptop and two monitors](docs/desk-wide.jpg)
-
-![The board and the views that take turns on it (made-up data)](docs/views.png)
+It answers one question: **what is Claude Code doing, and does anything need me?**
 
 - The **left** side is for the agent: the session in focus, its state, what it is doing right now, its last actions, and its cost and running time.
 - The **right** side is for you: how many sessions wait on you, the context window, your 5 hour and 7 day usage, and every session with a coloured state.
-- The **middle** is the live work map of tool calls, drawn bigger, with a radar sweep that turns while a session is working. The map is drawn by [lot-map](https://github.com/alexeyw/lot-map)'s own code (MIT), served by clave now's work map server (`workmap/`).
+- The **middle** is the live work map of tool calls, with a radar sweep that turns while a session is working. The map is drawn by [lot-map](https://github.com/alexeyw/lot-map)'s own code (MIT), served by clave now's work map server (`workmap/`).
+- The **clave** view shows the approvals and questions that wait on you in clave, and the work you and your agents have open.
 
 | Dot | Meaning |
 | --- | --- |
@@ -25,53 +23,113 @@ It answers one question at a glance: **what is Claude Code doing, and does any s
 | Hollow blue ring | Ready: quiet for now |
 | Grey | Idle for five minutes or more |
 
-It switches by itself. A session waiting on you takes the screen. Sessions that wait and sessions that work take turns every 6 seconds. With neither, it shows the most recently active session.
+It switches by itself. A session waiting on you takes the screen, and so does a new clave request. Sessions that wait and sessions that work take turns every 6 seconds. With neither, it shows the most recently active session.
 
-## What you need
+## Install the Mac app
 
-- A Thermalright Trofeo Vision 9.16 LCD (1920 x 462 over USB-C). It is not a monitor, so it needs no video port.
-- [trcc-linux](https://pypi.org/project/trcc-linux/) (`pipx install trcc-linux`, plus `brew install p7zip ffmpeg` on a Mac). It talks to the screen.
-- Node 22 or later.
-- The `work-map.sh` hook in your Claude Code settings (below). The feed starts the work map server itself (`workmap/server.cjs`, port 47331, this Mac only).
-- The [lot-map](https://github.com/alexeyw/lot-map) plugin, whose drawing code the map uses: `claude plugin install lot-map --marketplace alexeyw/lot-map` (it also shows the map in a pane beside the chat). Another copy of lot-map works too: set `LOT_MAP_DIR` to its folder.
+You need macOS 13 or later, [Node](https://nodejs.org) 22 or later on your `PATH` (`brew install node`), and Claude Code.
 
-## Set up
+1. Download `clave-now-<version>-macos.zip` from the [latest release](https://github.com/dotlabshq/clave-now/releases/latest).
+   Its SHA-256 is in the `.sha256` file beside it: `shasum -a 256 ~/Downloads/clave-now-*-macos.zip` should print the same.
+2. Unzip it (double-click in Finder) and move **clave now.app** to **Applications**.
+3. The app is signed but not notarized by Apple, so macOS refuses to open a downloaded copy ("cannot be opened" or "is
+   damaged"). Clear the download flag once, in Terminal:
 
-```bash
-npm install
-npx playwright install chromium   # only if you have no Playwright browser yet
-```
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/clave now.app"
+   ```
 
-Then add the status line, so each session reports its cost, context and usage. In `~/.claude/settings.json`:
+   This only removes the mark macOS puts on files from the internet; it changes nothing else. Do it only for a copy you
+   downloaded from the release page above.
+4. Open **clave now** from Applications. A screen-cat icon appears in the menu bar: **Start** runs it, **Pair a phone…**
+   shows a QR code for your iPhone. Turn on **Open at login** there if you like.
+
+The app runs the feed with the `node` on your `PATH` and logs to `~/Library/Logs/clave-now.log`. Its own files are inside the
+app, in `/Applications/clave now.app/Contents/Resources/app`.
+
+## Connect Claude Code
+
+Two entries in `~/.claude/settings.json` feed the board. Both post only to this Mac.
+
+The status line, so each session reports its cost, context and usage:
 
 ```json
 "statusLine": {
   "type": "command",
-  "command": "/full/path/to/clave-now/statusline.sh",
+  "command": "\"/Applications/clave now.app/Contents/Resources/app/statusline.sh\"",
   "refreshInterval": 5
 }
 ```
 
-The script posts each session's data to this machine only (port 47333) and prints a short line in the terminal. Already using another status line? Put its command after the script's, and its line is shown instead of clave now's: `"command": "/full/path/to/clave-now/statusline.sh /path/to/other-statusline.sh"`. To remove it, delete that one entry (or put the other command back on its own).
+The script posts each session's data to this Mac only (port 47333) and prints a short line in the terminal. Already using another status line? Put its command after the script's, and its line is shown instead: `"command": "\"/Applications/clave now.app/Contents/Resources/app/statusline.sh\" /path/to/other-statusline.sh"`. To remove it, delete that one entry (or put the other command back on its own).
 
-Then add the work map hook, so the map can follow each session's tool calls, questions and answers. In the `hooks` of the same file, add this command to each of these events, next to any hooks already there:
+The hooks, so the map can follow each session's tool calls, questions and answers. Add this command to each of these events, next to any hooks already there, and `session-end.sh` to `SessionEnd` so a closed session leaves the board at once:
 
 ```json
 "hooks": {
-  "SessionStart":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "UserPromptSubmit":   [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "PreToolUse":         [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "PostToolUse":        [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "Notification":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "Stop":               [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "SubagentStop":       [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "PreCompact":         [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }],
-  "SessionEnd":         [{ "hooks": [{ "type": "command", "command": "/full/path/to/clave-now/work-map.sh" }] }]
+  "SessionStart":       [{ "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "UserPromptSubmit":   [{ "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "PreToolUse":         [{ "matcher": "*", "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "PostToolUse":        [{ "matcher": "*", "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "Notification":       [{ "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "Stop":               [{ "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "SubagentStop":       [{ "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "PreCompact":         [{ "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" }] }],
+  "SessionEnd":         [{ "hooks": [{ "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/work-map.sh\"" },
+                                     { "type": "command", "command": "\"/Applications/clave now.app/Contents/Resources/app/session-end.sh\"" }] }]
 }
 ```
 
-The hook posts the event to the work map server on this Mac in the background and ends at once, so Claude never waits for it, and it prints nothing, so it never decides anything. The server keeps only a short name of each call, made by lot-map's own rules: the last two parts of a file's path, a web host, the description Claude wrote for a command. Never a command line, a file's text or a prompt. For a session's name it reads the title Claude Code keeps in the session's transcript (the one you or the desktop app gave it), and nothing else from it. To remove it, delete those entries.
+The quotes inside the command are needed: the app's name has a space. New Claude Code sessions pick the entries up.
+
+The hook posts the event to the work map server on this Mac in the background and ends at once, so Claude never waits for it, and it prints nothing, so it never decides anything. The server keeps only a short name of each call, made by lot-map's own rules: the last two parts of a file's path, a web host, the description Claude wrote for a command. Never a command line, a file's text or a prompt. For a session's name it reads the title Claude Code keeps in the session's transcript, and nothing else from it. To remove it, delete those entries.
+
+## Connect clave
+
+The clave view needs your personal API token and three names:
+
+1. Make a token at [clave.one/account/tokens](https://clave.one/account/tokens) (it starts with `bwt_` and is shown once),
+   copy it, and save it from the clipboard, so it never shows on screen or in your shell history:
+
+   ```bash
+   mkdir -p ~/.config/clave-now && pbpaste > ~/.config/clave-now/clave-token && chmod 600 ~/.config/clave-now/clave-token && printf '' | pbcopy
+   ```
+
+2. Say which organization, and the names clave uses for you, in `~/.config/clave-now/config.json`:
+
+   ```json
+   { "clave": { "org": "dotlabs", "handle": "basri", "names": ["Basri"] } }
+   ```
+
+   `handle` finds your agents' work (`software@basri`), `names` finds yours. Restart clave now from the menu.
+
+The view only reads. To decide an approval or answer a question, open the item in clave.
+
+## The bar screen (optional)
+
+- A Thermalright Trofeo Vision 9.16 LCD (1920 x 462 over USB-C). It is not a monitor, so it needs no video port.
+- [trcc-linux](https://pypi.org/project/trcc-linux/) (`pipx install trcc-linux`, plus `brew install p7zip ffmpeg`). It talks to the screen.
+- Playwright and its browser, once, in the app's folder:
+
+  ```bash
+  cd "/Applications/clave now.app/Contents/Resources/app" && npm install && npx playwright install chromium
+  ```
+
+With the screen plugged in, the menu bar app runs the screen and the phone page together.
+
+## From source
+
+```bash
+git clone https://github.com/dotlabshq/clave-now.git && cd clave-now
+npm install              # only for the bar screen
+menubar/build.sh         # builds /Applications/clave now.app, pointing at this checkout
+```
+
+In a checkout, the hooks and the status line use the checkout's path, `config.local.json` next to `lcd.cjs` wins over
+`~/.config/clave-now/config.json`, and `menubar/release.sh` builds the release zip from `HEAD`.
+
+The map's drawing code comes from the [lot-map](https://github.com/alexeyw/lot-map) plugin (`claude plugin install lot-map --marketplace alexeyw/lot-map`); the release carries a built copy, so the app does not need the plugin.
 
 ## Run
 
@@ -185,10 +243,9 @@ Measured on a Mac: a picture takes about 22 ms to capture and 61 ms to send, so 
 - `workmap/`: the work map server (`server.cjs`) and `vendor.mjs`, which builds lot-map's drawing code into `vendor/` (not in git)
 - `clave-now`: the command line (`refresh`, `status`)
 - `phone/`: the iPhone page (`index.html`, its icon) and its server (`server.cjs`, started by `lcd.cjs`)
-- `menubar/`: the menu bar app (`ClaveNow.swift`, `build.sh`, `make-icon.cjs` and the icon)
+- `menubar/`: the menu bar app (`ClaveNow.swift`, `build.sh` for a checkout, `release.sh` for the release zip, `make-icon.cjs` and the icon)
 - `calendar.swift`, `locked.swift`: small Mac helpers for the calendar and the lock state
 - `designs/`: prototypes of five different layouts (`lanes`, `board`, `orbs`, `cluster`, `matrix`) and `core.js`, the live data and state logic they share
-- `docs/`: the photos and screenshots at the top of this file
 
 ## Licence
 

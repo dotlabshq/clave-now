@@ -93,13 +93,17 @@ for (const dir of ['/opt/homebrew/bin', '/usr/local/bin']) {
   if (!(process.env.PATH ?? '').split(':').includes(dir)) process.env.PATH = `${process.env.PATH ?? ''}:${dir}`;
 }
 
-// Settings for this machine, kept out of git: config.local.json next to this file. Environment variables win over it.
+// Settings for this machine, kept out of git: ~/.config/clave-now/config.json (the app's place), or config.local.json next to
+// this file in a checkout, which wins. Environment variables win over both.
 // { "prOwner": "your-github-org", "views": "dial,flip,review", "viewEvery": 60, "viewFor": 10 }
 let config = {};
-try {
-  config = JSON.parse(require('node:fs').readFileSync(path.join(__dirname, 'config.local.json'), 'utf8'));
-} catch {
-  // No config file: the defaults apply.
+for (const file of [path.join(__dirname, 'config.local.json'), path.join(os.homedir(), '.config', 'clave-now', 'config.json')]) {
+  try {
+    config = JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+    break;
+  } catch {
+    // No such file, or not valid JSON: try the next; with none, the defaults apply.
+  }
 }
 // The extra views fade in over the board now and then, one at a time, in this order.
 const VIEWS = process.env.VIEWS ?? config.views ?? 'dial,flip,calendar,clave,review,sprint';

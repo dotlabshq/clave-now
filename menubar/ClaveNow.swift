@@ -99,7 +99,12 @@ enum Stats {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-  let dir = Bundle.main.object(forInfoDictionaryKey: "ClaveNowDir") as? String ?? ""
+  // A build from a checkout (menubar/build.sh) names the checkout; the released app carries its files in Resources/app.
+  let dir: String = {
+    let given = Bundle.main.object(forInfoDictionaryKey: "ClaveNowDir") as? String ?? ""
+    if !given.isEmpty, FileManager.default.fileExists(atPath: given) { return given }
+    return (Bundle.main.resourcePath ?? "") + "/app"
+  }()
   let log = NSString(string: "~/Library/Logs/clave-now.log").expandingTildeInPath
   let defaults = UserDefaults.standard
 
@@ -400,11 +405,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard !dir.isEmpty, !isRunning() else { return }
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-    // The node found when the app was built: a menu bar app does not get the PATH a terminal has.
-    let node = Bundle.main.object(forInfoDictionaryKey: "ClaveNowNode") as? String ?? "node"
+    // The node found when the app was built, if it is still there. The released app names none: a login shell (-l) then finds
+    // node on your PATH (Homebrew, nvm, ...), which a menu bar app does not get otherwise.
+    let built = Bundle.main.object(forInfoDictionaryKey: "ClaveNowNode") as? String ?? ""
+    let node = !built.isEmpty && FileManager.default.isExecutableFile(atPath: built) ? "'\(built)'" : "node"
     let phone = defaults.bool(forKey: "phone") ? "" : "PHONE=0 "
     let args = mode == .phone ? "lcd.cjs --no-screen" : "lcd.cjs"
-    p.arguments = ["-c", "cd '\(dir)' && \(phone)exec '\(node)' \(args) >> '\(log)' 2>&1"]
+    p.arguments = ["-lc", "cd '\(dir)' && \(phone)exec \(node) \(args) >> '\(log)' 2>&1"]
     try? p.run()
   }
 

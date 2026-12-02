@@ -1,6 +1,7 @@
 node_modules/
 *.log
 *.png
+dist/
 !assets/runner/*.png
 !docs/*.png
 .DS_Store
